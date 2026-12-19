@@ -1,0 +1,42 @@
+import base64
+from pathlib import Path
+
+import nbformat
+from pypdf import PdfReader
+
+
+def test_sanitized_notebook():
+    book = nbformat.read("analysis.ipynb", 4)
+    nbformat.validate(book)
+    codes = [cell for cell in book.cells if cell.cell_type == "code"]
+    assert [cell.execution_count for cell in codes] == list(range(1, len(codes) + 1))
+    charts = []
+    for cell in codes:
+        for out in cell.outputs:
+            assert out.output_type in {"stream", "display_data"}
+            if out.output_type == "display_data":
+                assert set(out.data) == {"text/plain", "image/png"}
+                charts.append(base64.b64decode(out.data["image/png"]))
+    assert len(charts) == 6
+    assert set(charts) == {p.read_bytes() for p in Path("figures").glob("*.png")}
+
+
+def test_report_structure_and_references():
+    doc = PdfReader("report/analysis.pdf")
+    assert len(doc.pages) == 11
+    pages = [p.extract_text() for p in doc.pages]
+    assert "Author omitted" in pages[0]
+    assert all(
+        x in pages[1]
+        for x in ["Abstract", "Table of contents", "List of tables", "List of figures"]
+    )
+    assert all(f"{i}. " in pages[i + 1] for i in range(1, 10))
+    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8], 1):
+        assert f"TABLE {i}" in pages[page - 1]
+    for i, page in enumerate([5, 5, 6, 7, 7, 9], 1):
+        assert f"FIGURE {i}" in pages[page - 1]
+    assert "Human evaluation is pending" in pages[9]
+    urls = {
+        a.get_object().get("/A", {}).get("/URI", "") for a in doc.pages[-1]["/Annots"]
+    }
+    assert len(urls) == 9 and all(url.startswith("https://") for url in urls)

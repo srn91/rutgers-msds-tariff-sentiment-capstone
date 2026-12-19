@@ -1,0 +1,5 @@
+cohort,n,changed,mean_delta,median_delta,mean_abs_delta,max_abs_delta,flips,flip_pct,endpoint_hits,clean_endpoint_hits
+history_news,100,1,-0.0034,0,0.0034,0.34,1,1,0,0
+history_reddit,100,21,-0.017061,0,0.050067,0.8667,6,6,0,0
+pilot_news,7,0,0,0,0,0,0,0,0,0
+pilot_pbs,5,2,-0.00228,0,0.0094,0.0292,0,0,0,0

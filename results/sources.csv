@@ -1,0 +1,13 @@
+cohort,record_id,date,retrieved,outlet,url
+pilot_news,H1,2026-02-20,unknown,Reuters,https://www.reuters.com/legal/government/us-supreme-court-rejects-trumps-global-tariffs-2026-02-20/
+pilot_news,H2,2026-02-20,unknown,Reuters,https://www.reuters.com/world/china/trump-orders-temporary-10-global-tariff-replace-duties-struck-down-by-us-supreme-2026-02-20/
+pilot_news,H3,2026-02-20,unknown,The Guardian,https://www.theguardian.com/us-news/2026/feb/20/trump-supreme-court-tariffs-ruling
+pilot_news,H4,2026-02-20,unknown,CBS News,https://www.cbsnews.com/news/supreme-court-tariffs-decision-trump/
+pilot_news,H5,2026-02-21,unknown,Associated Press,https://apnews.com/article/fe17532c41d1ccd0c2f66bf3fd5bafbb
+pilot_news,H6,2026-02-21,unknown,The Guardian,https://www.theguardian.com/us-news/2026/feb/21/trump-tariffs-15-percent
+pilot_news,H7,2026-02-23,unknown,Reuters,https://www.reuters.com/world/us/us-customs-agency-stop-collecting-tariffs-deemed-illegal-by-supreme-court-2026-02-23/
+pilot_pbs,B1,2026-02-20,2026-12-18,PBS News Hour,https://www.pbs.org/video/tariffs-struckdown-1771627683/
+pilot_pbs,B2,2026-02-20,2026-12-18,PBS News Hour,https://www.pbs.org/video/tariffs-struckdown-1771627683/
+pilot_pbs,B3,2026-02-20,2026-12-18,PBS News Hour,https://www.pbs.org/video/tariffs-struckdown-1771627683/
+pilot_pbs,B4,2026-02-20,2026-12-18,PBS News Hour,https://www.pbs.org/video/tariffs-struckdown-1771627683/
+pilot_pbs,B5,2026-02-20,2026-12-18,PBS News Hour,https://www.pbs.org/video/tariffs-struckdown-1771627683/

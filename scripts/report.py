@@ -1,0 +1,736 @@
+"""Render the frozen review report. A named Appendix A copy can only go under local/."""
+
+import argparse
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import pandas as pd
+from reportlab.lib import colors
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph
+
+TITLE = "Comparative Sentiment Analysis of News Headlines and Reddit Discussions on U.S. Tariffs"
+INK, MID, ACCENT, LINE = "#152C45", "#415774", "#086F70", "#CEDBE2"
+LEFT, WIDTH = 55, 502
+NAMES = ["Archived news", "Archived Reddit", "February news", "PBS speech"]
+SECTIONS = [
+    "Introduction and source audit",
+    "Methods and uncertainty",
+    "Sentiment distributions",
+    "Paired preprocessing changes",
+    "Length and score magnitude",
+    "February pilots",
+    "Language and interpretation",
+    "Validation and remaining scope",
+    "References and source notes",
+]
+TABLES = [
+    ("Record counts and exclusions", 3),
+    ("Historical differences and intervals", 4),
+    ("Counts and compound scores", 5),
+    ("Effects of stripping text", 6),
+    ("Word counts and correlations", 7),
+    ("Publisher headlines", 8),
+    ("Broadcast turns", 8),
+]
+FIGURES = [
+    ("Sentiment shares", 5),
+    ("Compound score distributions", 5),
+    ("Paired changes in score", 6),
+    ("Word-count distributions", 7),
+    ("Length versus signed score", 7),
+    ("Policy terms per 1,000 tokens", 9),
+]
+
+
+def read(name):
+    return pd.read_parquet(f"results/{name}.parquet")
+
+
+def link(url, label):
+    return f'<link href="{escape(url)}" color="{ACCENT}"><u>{escape(label)}</u></link>'
+
+
+class Report:
+    def __init__(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.c = canvas.Canvas(
+            str(path), pagesize=(612, 792), invariant=1, pageCompression=1
+        )
+        self.c.setAuthor("Rutgers MSDS individual research project")
+        self.c.setTitle(TITLE)
+        self.c.setSubject("Review draft, December 2026")
+        self.number = 0
+        self.y = 0
+
+    def text(self, x, y, t, size=10, font="Helvetica", color=INK, align="left"):
+        self.c.setFillColor(colors.HexColor(color))
+        self.c.setFont(font, size)
+        fn = {
+            "left": self.c.drawString,
+            "right": self.c.drawRightString,
+            "center": self.c.drawCentredString,
+        }[align]
+        fn(x, y, str(t))
+
+    def line(self, y):
+        self.c.setStrokeColor(colors.HexColor(LINE))
+        self.c.setLineWidth(0.6)
+        self.c.line(LEFT, y, LEFT + WIDTH, y)
+
+    def cover(self, author):
+        self.number = 1
+        self.c.bookmarkPage("p1")
+        self.c.addOutlineEntry("Title page", "p1")
+        for y, t in [
+            (636, "Comparative Sentiment Analysis of News Headlines"),
+            (609, "and Reddit Discussions on U.S. Tariffs"),
+        ]:
+            self.text(306, y, t, 19, "Times-Bold", "#111111", "center")
+        for y, t in [
+            (519, "By"),
+            (492, author or "Author omitted from repository copy"),
+            (390, "A Research Project Submitted in"),
+            (368, "Partial Fulfillment of the"),
+            (346, "Requirements for the Degree of Master of Science in Statistics"),
+            (324, "Specialization in Data Science (MSDS)"),
+            (280, "At"),
+            (258, "Rutgers, The State University of New Jersey"),
+            (157, "December 2026"),
+        ]:
+            self.text(306, y, t, 14, "Times-Roman", "#111111", "center")
+        self.text(
+            306,
+            78,
+            "Review draft     /     New Reddit collection and human evaluation pending",
+            9.5,
+            "Helvetica",
+            MID,
+            "center",
+        )
+
+    def start(self, title):
+        if self.number > 1:
+            self.end_check()
+        self.c.showPage()
+        self.number += 1
+        key = f"p{self.number}"
+        self.c.bookmarkPage(key)
+        self.c.addOutlineEntry(title, key)
+        self.text(
+            LEFT,
+            752,
+            "RUTGERS    /    M.S. IN DATA SCIENCE",
+            9,
+            "Helvetica-Bold",
+            ACCENT,
+        )
+        self.text(
+            557,
+            752,
+            "U.S. TARIFFS    /    SENTIMENT ANALYSIS",
+            9,
+            "Helvetica",
+            MID,
+            "right",
+        )
+        self.line(741)
+        self.text(LEFT, 703, title, 24, "Times-Bold")
+        self.line(48)
+        self.text(
+            LEFT,
+            32,
+            "Individual capstone     /     Review draft     /     December 2026",
+            9,
+            "Helvetica",
+            MID,
+        )
+        self.text(557, 32, self.number, 10, "Helvetica-Bold", MID, "right")
+        self.y = 683
+
+    def end_check(self):
+        print(f"Page {self.number} body ends at {self.y:.1f} pt")
+        if self.y < 49:
+            raise ValueError(f"Page {self.number} exceeded the body area")
+
+    def h(self, title):
+        self.y -= 16
+        self.text(LEFT, self.y, title, 13, "Helvetica-Bold", ACCENT)
+        self.y -= 10
+
+    def para(self, s, size=11.5, gap=10):
+        style = ParagraphStyle(
+            "text",
+            fontName="Times-Roman",
+            fontSize=size,
+            leading=size * 1.33,
+            textColor=colors.HexColor(INK),
+        )
+        p = Paragraph(s, style)
+        _, ht = p.wrap(WIDTH, 700)
+        self.y -= ht
+        p.drawOn(self.c, LEFT, self.y)
+        self.y -= gap
+
+    def caption(self, tag, title):
+        self.y -= 11
+        self.text(LEFT, self.y, tag.upper(), 9.3, "Helvetica-Bold", ACCENT)
+        self.text(LEFT + 61, self.y, title, 10.2, "Helvetica-Bold")
+        self.y -= 9
+
+    def table(self, number, rows, widths, left=(0,), height=20):
+        self.caption(f"Table {number}", TABLES[number - 1][0])
+        if sum(widths) != WIDTH:
+            raise ValueError("Table width mismatch")
+        for i, row in enumerate(rows):
+            self.y -= height
+            if i == 0 or i % 2 == 0:
+                self.c.setFillColor(colors.HexColor(INK if not i else "#EFF4F6"))
+                self.c.rect(LEFT, self.y, WIDTH, height, stroke=0, fill=1)
+            x = LEFT
+            for j, (w, value) in enumerate(zip(widths, row, strict=True)):
+                font = "Helvetica-Bold" if not i else "Helvetica"
+                if self.c.stringWidth(str(value), font, 9.4) > w - 10:
+                    raise ValueError(f"Cell too wide: {value}")
+                self.text(
+                    x + 6 if j in left else x + w - 6,
+                    self.y + height / 2 - 3.4,
+                    value,
+                    9.4,
+                    font,
+                    "#FFFFFF" if not i else INK,
+                    "left" if j in left else "right",
+                )
+                x += w
+        self.line(self.y)
+        self.y -= 12
+
+    def fig(self, number, filename, max_height):
+        self.caption(f"Figure {number}", FIGURES[number - 1][0])
+        pic = ImageReader(f"figures/{filename}.png")
+        w, h = pic.getSize()
+        ratio = min(max_height / h, WIDTH / w)
+        self.y -= h * ratio
+        self.c.drawImage(
+            pic, (612 - w * ratio) / 2, self.y, w * ratio, h * ratio, mask="auto"
+        )
+        self.y -= 10
+
+    def contents(self, title, entries, x, top, width):
+        self.text(x, top, title, 12, "Helvetica-Bold", ACCENT)
+        for i, (label, page) in enumerate(entries, 1):
+            y = top - i * 17
+            self.text(x, y, label, 9.5)
+            self.text(x + width, y, page, 9.5, "Helvetica-Bold", MID, "right")
+            self.c.linkRect(
+                "", f"p{page}", (x, y - 3, x + width, y + 10), relative=0, thickness=0
+            )
+
+    def save(self):
+        self.end_check()
+        self.c.save()
+
+
+def render(author):
+    path = Path(
+        "local/deliverables/Rutgers_MSDS_Capstone.pdf"
+        if author
+        else "report/analysis.pdf"
+    )
+    r = Report(path)
+    dist = read("distributions").query("variant == 'primary'")
+    paired = read("preprocessing")
+    pilots = read("pilots")
+    if (
+        dist.n.tolist() != [100, 100, 7, 5]
+        or paired.flips.tolist() != [1, 6, 0, 0]
+        or dist.neutral.tolist() != [51, 25, 1, 0]
+        or len(pilots) != 12
+    ):
+        raise ValueError(
+            "The evidence has changed. Reconcile the narrative before rendering."
+        )
+    r.cover(author)
+    r.start("Abstract")
+    r.para(
+        "VADER assigned a positive or negative label to 75 of 100 archived Reddit comments and "
+        "49 of 100 archived news headlines about U.S. tariffs. The median compound score was zero "
+        "in both samples. The clearest difference was how often the model detected sentiment, "
+        "rather than a consistent difference in direction.",
+        12.2,
+    )
+    r.para(
+        "This individual extension of the Spring 2025 Group 21 study rescored saved texts, "
+        "tested duplicate handling and compared two versions of each record. Stripping surface "
+        "cues changed six comment labels and one headline label. Longer texts tended to receive "
+        "scores farther from zero, especially in the comment sample.",
+        12.2,
+    )
+    r.para(
+        "Seven headlines from February 20-23, 2026 and five consecutive PBS News Hour turns "
+        "provide separate tests of the workflow. No authorized new Reddit sample was available. "
+        "The blind worksheet contains no completed labels. The same-event comparison and "
+        "human evaluation therefore remain open.",
+        12.2,
+    )
+    r.y -= 15
+    r.line(r.y)
+    top = r.y - 28
+    r.contents(
+        "Table of contents",
+        [("Abstract", 2)] + [(f"{i}.  {s}", i + 2) for i, s in enumerate(SECTIONS, 1)],
+        LEFT,
+        top,
+        WIDTH,
+    )
+    lower = top - 208
+    r.contents(
+        "List of tables",
+        [(f"{i}.  {x}", p) for i, (x, p) in enumerate(TABLES, 1)],
+        LEFT,
+        lower,
+        238,
+    )
+    r.contents(
+        "List of figures",
+        [(f"{i}.  {x}", p) for i, (x, p) in enumerate(FIGURES, 1)],
+        319,
+        lower,
+        238,
+    )
+    r.y = lower - 125
+
+    def section(i):
+        r.start(f"{i}. {SECTIONS[i - 1]}")
+
+    section(1)
+    r.para(
+        "A headline may describe a policy defeat in restrained language. A comment about the same "
+        "policy may express frustration, quote another speaker or use sarcasm. A lexicon can respond "
+        "to those differences even when the writers hold similar views. This study asks how the "
+        "model responds to the wording, length and preparation of each text."
+    )
+    r.h("What the archive can answer")
+    r.para(
+        "The Spring 2025 Data Wrangling and Husbandry project by Group 21 searched for “Trump tariffs” "
+        "using Google News and Reddit. Two saved output streams contain numbered headlines and "
+        "comments [1]. The historical observation windows, submission identifiers and sampling "
+        "probabilities are unknown. Course semester is the provenance of the work, not a publication date."
+    )
+    r.para(
+        "The individual extension reconstructs multiline records offline, tests source integrity, "
+        "reruns VADER, evaluates paired changes and measures uncertainty. It also examines a dated "
+        "news pilot and a separate broadcast example. No historical record enters either pilot."
+    )
+    r.table(
+        1,
+        [["Source", "Received", "Blank", "Extra copies", "Markers", "Filtered n"]]
+        + [
+            [nm, a.received, a.blanks, a.exact_extras, a.placeholders, a.filtered_n]
+            for nm, a in zip(NAMES, read("audit").itertuples())
+        ],
+        [123, 73, 59, 90, 75, 82],
+    )
+    r.para(
+        "“Extra copies” counts repeated minimal texts after the first occurrence. “Markers” counts "
+        "deleted or removed entries. One of the two repeated Reddit rows is itself a marker. "
+        "These categories overlap. All 100 records per historical source remain in the primary analysis."
+    )
+    r.h("How much does selection change the result?")
+    r.para(
+        "Removing exact repeats leaves 98 Reddit rows. Excluding all three markers and the remaining "
+        "substantive repeat leaves 96. A separate title check ignores publisher suffixes and case "
+        "when matching, identifying one repeated headline among the 100 distinct saved strings. "
+        "The filtered sensitivity analysis retains 99 headlines."
+    )
+    r.para(
+        "On those filtered records, 77.1% of comments and 49.5% of headlines receive a nonneutral "
+        "label, a gap of 27.6 percentage points. The primary gap is 26 points. Duplicate handling "
+        "alone does not explain the difference in these samples."
+    )
+
+    section(2)
+    r.h("Two scoring passes per record")
+    r.para(
+        "The first pass collapses whitespace and removes lowercase named HTML entities. It preserves "
+        "the publisher suffixes in the original headline output. The second removes HTTP links and "
+        "punctuation, lowercases the remaining text and normalizes spacing. It retains stopwords. "
+        "Each difference is the stripped score minus the minimal score on the same row."
+    )
+    r.para(
+        "VADER combines a sentiment lexicon with rules for cues such as emphasis and negation [2]. "
+        "The compound score ranges from -1 to +1. This analysis uses vaderSentiment 3.3.2 and "
+        "the evidence pack rule [3]. Values at or below -0.05 are negative, values at or above "
+        "+0.05 are positive and the interior is neutral."
+    )
+    r.para(
+        "The November proposal uses strict inequalities at both endpoints [4]. Automated tests "
+        "cover each convention and values immediately inside and outside the thresholds. No score "
+        "in either pass hit either endpoint, so the observed counts are identical under both rules."
+    )
+    r.h("An exploratory historical comparison")
+    r.para(
+        "The two archive samples are unpaired. Within each source, 10,000 bootstrap draws resample "
+        "100 records with replacement using seed 20260220. Each draw subtracts the news statistic "
+        "from the Reddit statistic. The central 95% of draws gives a sensitivity range under the "
+        "assumption that rows within each source are independent."
+    )
+    rows = [
+        ["Reddit minus news", "Difference", "2.5th percentile", "97.5th percentile"]
+    ]
+    for name, a in zip(
+        ["Mean compound", "Negative share (pp)", "Nonneutral share (pp)"],
+        read("contrast").itertuples(),
+    ):
+        rows.append(
+            [
+                name,
+                *[
+                    f"{v:+.4f}" if a.metric == "mean_compound" else f"{v:+.1f}"
+                    for v in (a.reddit_minus_news, a.p025, a.p975)
+                ],
+            ]
+        )
+    r.table(2, rows, [165, 91, 121, 125])
+    r.para(
+        "Shares use percentage points (pp). The mean difference and negative-share intervals "
+        "include zero. The nonneutral gap remains positive in the central range of resamples."
+    )
+    r.para(
+        "Repeated stories and comments within threads can be dependent. Missing thread identifiers "
+        "prevent a cluster bootstrap and may make these ranges too narrow. The intervals cannot "
+        "correct selection bias. No pilot record contributes to this comparison."
+    )
+
+    section(3)
+    r.para(
+        "Archived comments received both more positive labels and more negative labels than "
+        "headlines. Their compound scores also varied more widely. The sample standard deviations "
+        "were 0.501 for comments and 0.259 for headlines."
+    )
+    r.table(
+        3,
+        [["Source", "n", "Negative", "Neutral", "Positive", "Mean", "Median"]]
+        + [
+            [
+                name,
+                a.n,
+                a.negative,
+                a.neutral,
+                a.positive,
+                f"{a.mean:+.4f}",
+                f"{a.median:.4f}",
+            ]
+            for name, a in zip(NAMES, dist.itertuples())
+        ],
+        [112, 39, 74, 66, 67, 72, 72],
+        height=18,
+    )
+    r.fig(1, "labels", 155)
+    r.fig(2, "scores", 156)
+    r.para(
+        "Each step is the fraction of that source at or below the horizontal value. The shaded band "
+        "marks the neutral region. Large jumps near zero show why mean scores alone hide much "
+        "of the historical difference. The two pilots have separate denominators and no matched control.",
+        10.8,
+    )
+
+    section(4)
+    r.para(
+        "Removing punctuation, capitalization and links changed 21 of 100 historical comment "
+        "scores. Six crossed a classification boundary. Only one historical headline score changed, "
+        "and it moved from neutral to negative. Score changes and class changes answer different questions."
+    )
+    r.table(
+        4,
+        [["Source", "n", "Changed", "Mean change", "Mean |change|", "Flips"]]
+        + [
+            [
+                name,
+                a.n,
+                a.changed,
+                f"{a.mean_delta:+.4f}",
+                f"{a.mean_abs_delta:.4f}",
+                a.flips,
+            ]
+            for name, a in zip(NAMES, paired.itertuples())
+        ],
+        [121, 40, 74, 98, 110, 59],
+    )
+    r.fig(3, "changes", 225)
+    r.para(
+        "Each dot represents a nonzero change. Overlapping dots can conceal repeated values. "
+        "Counts in Table 4 include all paired observations, including unchanged scores.",
+        10.8,
+    )
+    r.h("What the net counts conceal")
+    r.para(
+        "Three comments changed from positive to negative and one changed from negative to "
+        "positive. Two more moved to neutral, one from each direction. The net negative count "
+        "rose by just one, from 36 to 37. Four direct reversals would be invisible in a comparison "
+        "of net totals alone."
+    )
+    r.para(
+        "No pilot label changed. Two PBS scores shifted slightly. This bundled transformation "
+        "does not separate the effects of token boundaries, punctuation, case and URLs."
+    )
+
+    section(5)
+    r.para(
+        "Historical comments had a median of 20.5 whitespace tokens and a maximum of 209. "
+        "Headlines had a median of 16 and a maximum of 28. The long upper tail matters when "
+        "interpreting average length and signed correlation."
+    )
+    r.table(
+        5,
+        [
+            [
+                "Source",
+                "Min",
+                "Q1",
+                "Median",
+                "Q3",
+                "Max",
+                "Signed r",
+                "Rank r",
+                "Abs. rank r",
+            ]
+        ]
+        + [
+            [
+                nm,
+                a.minimum,
+                f"{a.q1:g}",
+                f"{a.median:g}",
+                f"{a.q3:g}",
+                a.maximum,
+                f"{a.pearson:.3f}",
+                f"{a.spearman:.3f}",
+                f"{a.spearman_absolute:.3f}",
+            ]
+            for nm, a in zip(NAMES, read("length").itertuples())
+        ],
+        [100, 33, 34, 52, 43, 35, 65, 60, 80],
+        height=18,
+    )
+    r.para(
+        "Signed r is Pearson correlation with the compound score. The final two columns use "
+        "Spearman correlation with signed and absolute scores, respectively, with average ranks for ties.",
+        10.6,
+    )
+    r.fig(4, "lengths", 146)
+    r.fig(5, "length_score", 146)
+    r.para(
+        "The length association is stronger for magnitude than direction in both archived samples. "
+        "A longer record offers more opportunities for sentiment-bearing words. Genre and topic "
+        "may also contribute. The five- and seven-record correlations are descriptive only.",
+        10.9,
+    )
+
+    section(6)
+    r.h("Seven publisher headlines")
+    r.para(
+        "The news pilot covers the February 20, 2026 Supreme Court tariff ruling and immediate "
+        "policy responses through February 23. Four publishers contributed seven distinct headline "
+        "and URL pairs [H1-H7]. The dates below are publication dates. The evidence pack does "
+        "not specify the original retrieval date or exact search query."
+    )
+    r.table(
+        6,
+        [["ID", "February 2026", "Publisher", "Words", "Score", "Label"]]
+        + [
+            [
+                a.record_id,
+                a.date[-2:],
+                a.outlet,
+                a.words,
+                f"{a.score:+.4f}",
+                a.label.title(),
+            ]
+            for a in pilots.iloc[:7].itertuples()
+        ],
+        [40, 100, 136, 61, 72, 93],
+        left=(0, 2, 5),
+        height=18,
+    )
+    r.para(
+        "Four headlines scored positive, one neutral and two negative. In H5, language about limited "
+        "relief still received a strongly positive score. A model label cannot establish the outlet’s "
+        "position on tariffs or whether the decision helped those affected."
+    )
+    r.h("Five consecutive broadcast turns")
+    r.para(
+        "The February 20 PBS News Hour transcript [5] supplies an analyst’s first response through "
+        "her answer on refunds. Speaker tags and caption hash marks were removed before whitespace "
+        "normalization. The resulting word counts and scores match all five evidence records."
+    )
+    r.table(
+        7,
+        [["ID", "Speaker role", "Words", "Score", "Stripped", "Label"]]
+        + [
+            [
+                a.record_id,
+                a.role.title(),
+                a.words,
+                f"{a.score:+.4f}",
+                f"{a.clean_score:+.4f}",
+                a.label.title(),
+            ]
+            for a in pilots.iloc[7:].itertuples()
+        ],
+        [40, 134, 66, 78, 88, 96],
+        left=(0, 1, 5),
+        height=18,
+    )
+    r.para(
+        "Both analyst turns scored positive. The host’s two turns and the quoted speaker’s turn "
+        "scored negative. These five remarks belong to one conversation. They provide no measure "
+        "of viewer reaction. No YouTube comments were collected or scored."
+    )
+
+    section(7)
+    r.para(
+        "The archive search targeted tariffs, so high rates of the search term are unsurprising. "
+        "For example, tariff or tariffs occurred 103 times in 1,531 alphabetic headline tokens "
+        "and 45 times in 3,418 comment tokens. That is 67.3 versus 13.2 occurrences per 1,000."
+    )
+    r.fig(6, "terms", 210)
+    r.h("Counting rules")
+    r.para(
+        "The chart uses eight policy terms selected for interpretation. It counts each occurrence, "
+        "including repetitions, after removing HTTP links and extracting lowercase alphabetic runs. "
+        "Singular and plural forms are combined. The denominator includes all alphabetic tokens "
+        "in that source. Word lengths in Section 5 instead follow the draft’s whitespace rule."
+    )
+    r.para(
+        "Historical headlines include publisher suffixes. Some mentions can come from outlet names. "
+        "The high rate of “court” in seven new headlines reflects event selection. Each occurrence "
+        "adds 12.5 per 1,000 in that 80-token sample, so the apparent precision is limited."
+    )
+    r.h("What these measures can establish")
+    r.para(
+        "A word count shows topic vocabulary. A VADER score summarizes lexical tone. Neither "
+        "identifies a writer’s stance toward a particular policy. Quoted criticism, irony, negation "
+        "and legal language can all separate sentence tone from the writer’s view."
+    )
+    r.para(
+        "The original word clouds and unsupervised clusters are omitted. A common denominator "
+        "makes the term chart interpretable across records, while the score distributions show "
+        "sentiment directly without giving a topic cluster a sentiment label."
+    )
+
+    section(8)
+    r.h("The signed comparison remains incomplete")
+    r.para(
+        "The approved project calls for newly collected news and Reddit data [4]. The new "
+        "headlines document a single event. No authorized new Reddit source permitting this "
+        "analysis was supplied. The older comments and broadcast turns cannot fill that gap. "
+        "The project cannot estimate a same-event difference between headlines and Reddit."
+    )
+    r.para(
+        "An authorized extension would record query terms, retrieval time, comment and submission "
+        "timestamps, inclusion decisions, thread identifiers and permitted retention. The comparison "
+        "would use a common event window and resample at the thread level when feasible."
+    )
+    r.h("Human evaluation is pending")
+    r.para(
+        "The supplied blind worksheet contains ten historical headlines and ten historical comments. "
+        "A seeded draw without replacement within source followed by a shuffle reproduces all 20 "
+        "identifiers, source values and texts. The sheet hides model predictions. All 20 human "
+        "labels are blank."
+    )
+    r.para(
+        "The reviewer assigns positive, neutral or negative according to expressed tone, without "
+        "consulting predictions. A neutral label is appropriate when no dominant positive or negative "
+        "tone is expressed. Approval of a policy is a separate question. The validator rejects missing "
+        "or repeated IDs, changed texts, source swaps and invalid labels."
+    )
+    r.para(
+        "Once complete, exact agreement is the diagonal count divided by the number reviewed. "
+        "The confusion matrix places human classes in rows and VADER classes in columns. Results "
+        "will be presented by source and for the balanced 20-row review. With ten examples per "
+        "source, a single decision changes that source’s agreement by ten percentage points."
+    )
+    r.h("Conclusion")
+    r.para(
+        "The archived comments more often carried nonneutral scores and were more sensitive to "
+        "preprocessing. This distinction persisted after excluding repeated or unavailable records. "
+        "The mean difference was small relative to its sampling uncertainty. Historical dates, "
+        "thread dependence and missing human judgments limit any stronger inference."
+    )
+    r.para(
+        "The code and paired numerical measurements support an independent replay. Raw source "
+        "texts, blind records and the signed approval stay outside the repository. The results "
+        "remain a review draft with two substantive requirements open."
+    )
+
+    section(9)
+    r.h("Study records and method")
+    r.para(
+        "[1] Group 21. Data Wrangling and Husbandry, Spring 2025, Rutgers University. "
+        "Saved notebook outputs, cells 4 and 5 for numbered records and cell 10 for the original "
+        "summary (zero-based). Only saved outputs were read. The group notebook was never run."
+    )
+    r.para(
+        "The archived negative, neutral and positive counts were 31, 52 and 17 for headlines "
+        "and 38, 25 and 37 for comments. The original used NLTK. Differences from the current "
+        "rerun cannot be attributed to a single implementation or cleaning choice."
+    )
+    r.para(
+        "[2] Hutto, C. J., and Gilbert, E. (2014). "
+        + link(
+            "https://ojs.aaai.org/index.php/ICWSM/article/view/14550",
+            "VADER: A Parsimonious Rule-Based Model for Sentiment Analysis of Social Media Text",
+        )
+        + ". Proceedings of the International AAAI Conference on Web and Social Media, 8(1), 216-225."
+    )
+    r.para(
+        "[3] Individual capstone evidence pack and broadcast review draft, December 2026. "
+        "Headline data, scored CSV and Parquet, audit summaries, broadcast method and five "
+        "turn-level records. Private research materials."
+    )
+    r.para(
+        "[4] Individual project approval, signed December 2, 2026, and November 2026 MSDS "
+        "proposal, sections 3-7. Rutgers final project instructions and Appendix A cover example."
+    )
+    r.para(
+        "[5] PBS News Hour, February 20, 2026. "
+        + link(
+            pilots.url.iloc[-1], "Why the Supreme Court ruled against Trump’s tariffs"
+        )
+        + ". Publisher transcript rechecked December 18, 2026. Capture lines 189-221 include a "
+        "visibly shortened word in the fourth turn. The captured wording was preserved."
+    )
+    r.h("Publisher records")
+    r.para(
+        "Links identify the supplied publication pages. The source register records dates, outlets "
+        "and URLs for each headline. The descriptions below summarize the subject of each record.",
+        11,
+    )
+    summaries = [
+        "Supreme Court tariff decision",
+        "Replacement tariff and investigations",
+        "Limits on executive authority",
+        "Economic implications of the ruling",
+        "Republican responses",
+        "Increase in the announced rate",
+        "Changes to customs collection",
+    ]
+    for a, topic in zip(pilots.iloc[:7].itertuples(), summaries):
+        r.para(
+            f"[{a.record_id}] {a.outlet}, February {int(a.date[-2:])}, 2026. "
+            + link(a.url, topic)
+            + ".",
+            10.8,
+            5,
+        )
+    r.save()
+    print(path)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--author", help="Render a local-only named copy")
+    render(parser.parse_args().author)
