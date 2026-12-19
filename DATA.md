@@ -46,7 +46,7 @@ The primary variant follows the evidence pack. Collapse whitespace, remove lower
 
 Exact duplicates are excess occurrences after minimal normalization within a single source, keeping the first. The deduplicated variant removes only these. The filtered variant also excludes unavailable-text markers and repeated news titles identified after case folding and dropping the final publisher suffix for matching only. Labels still use the same minimal score. One duplicate also carries a placeholder flag. Exclusion uses the union of flags. Blank fields are never interpreted as neutral sentiment.
 
-[The review report](report/analysis.pdf) describes the study limitations. The private named report uses the Rutgers Appendix A cover, including the specialization wording from the supplied template.
+[The research report](report/analysis.pdf) describes the study limitations. The private named report uses the Rutgers Appendix A cover, including the specialization wording from the supplied template.
 
 ## Late-year capture
 
@@ -110,6 +110,12 @@ The four reference titles are a subset of the 42 screened event headlines. They 
 The private build matches selected feed URLs to unique screened news records and checks event identity. It keeps one row for a repeated story even when several threads point to the same URL. `news_comparison` partitions each event into linked and remaining titles, so the groups are disjoint. The replay preserves multiplicities when different titles have identical numerical features. The remaining group means no link was found among the seven selected threads. It makes no statement about broader readership.
 
 The historical nonneutral share equals positive plus negative shares. The same 10,000 within-source bootstrap samples produce all three differences. The point estimates add to 26 percentage points. Do not add interval endpoints. The archive lacks thread identifiers, which limits the precision of row resampling.
+
+## Sensitivity tables and offline comparison
+
+- [Archive views](results/archive_views.csv) crosses original or filtered rows, minimal or stripped scores, and three word-count treatments. In the full and shared-length views each retained row counts once. The balanced view uses the shared records with the weights described above. Reported n always counts records before weighting. Mean compound and all percentages use the selected weights. Word counts stay fixed across scoring passes. The [offline comparison](report/explorer.html) contains only the 24 aggregate rows for these 12 views. To reproduce Table 13, select minimal text and all records and change only word count.
+- [Publisher blocks](results/publisher_blocks.csv) has one row per outlet within each 2026 news event. It stores the event, unique headline count and sum of minimally processed VADER scores. Two rows can have the same values when their publishers differ. Keep both rows. Grouping never crosses events. The private build recomputes blocks from publisher and title fields.
+- [Publisher sensitivity](results/publisher_sensitivity.csv) compares the title mean to the unweighted mean of outlet means. The omission range drops one outlet at a time. The bootstrap resamples the observed number of outlets with replacement within each event, preserving each outlet’s complete set of headlines. Each draw divides the summed scores by the summed title counts. The central 95% uses empirical percentiles over 10,000 draws with seed 20260220, November first. Shared wire copy can cause dependence across outlets. Neither this range nor the historical resampling estimates uncertainty across Reddit threads.
 
 ## Private rerun
 

@@ -24,6 +24,8 @@ from .events import (
     check_reference,
     news_comparison,
 )
+from .sensitivity import archive_views, publisher_blocks, publisher_sensitivity
+from .explorer import render_explorer
 from .linkage import audit_links, validate_counts
 from .plots import render, render_events, render_comparisons
 from .reconcile import check_evidence
@@ -44,10 +46,12 @@ def build(local=False, labels=None, output=Path("."), capture=None, matched_run=
         audit, detail = audit_links(news, capture)
         validate_counts(audit)
         events = event_tables(*score_news(news))
+        blocks = publisher_blocks(news)
         reference = linked_news(news, detail)
         save(detail, Path("local/derived/thread_audit"))
     else:
         events = replay()
+        blocks = pd.read_parquet("results/publisher_blocks.parquet")
         reference = pd.read_parquet("results/headline_reference.parquet")
         audit = validate_counts(pd.read_parquet("results/link_audit.parquet"))
     if matched_run is not None:
@@ -137,6 +141,14 @@ def build(local=False, labels=None, output=Path("."), capture=None, matched_run=
         headline_reference=reference,
         news_comparison=news_comparison(reference, events["event_scores"]),
     )
+    tables.update(
+        archive_views=archive_views(data),
+        publisher_blocks=blocks,
+        publisher_sensitivity=publisher_sensitivity(
+            blocks, events["event_scores"], events["event_screen"]
+        ),
+    )
+    render_explorer(tables["archive_views"], output / "report/explorer.html")
     for name, table in tables.items():
         save(table, output / "results" / name)
     render(data, tables, output / "figures")

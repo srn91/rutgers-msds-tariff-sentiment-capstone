@@ -41,3 +41,6 @@ __pycache__/
 credentials*
 *Labeling*.csv
 *Labeling*.parquet
+
+# Self-contained historical summary only.
+!report/explorer.html

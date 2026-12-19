@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>How wording and length affect VADER | Rutgers MSDS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162f45;background:#f4f6f6;font:16px/1.53 system-ui,sans-serif}
+main{max-width:940px;margin:0 auto;background:white;padding:clamp(20px,5vw,54px);border-top:6px solid #08756e}
+header,footer{font-size:.84rem;color:#425969}header{font-weight:700;color:#006c64;letter-spacing:.1em;text-transform:uppercase}
+h1,h2{line-height:1.12;font-family:Georgia,serif;letter-spacing:-.02em}h1{font-size:clamp(28px,4.7vw,43px);margin:13px 0 16px}h2{font-size:24px}
+p{margin:10px 0 19px}form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:18px 0;border-top:1px solid #cbdbdf}
+label{flex:1 1 175px;font-size:14px;font-weight:650}select,button{appearance:auto;display:block;margin-top:5px;width:100%;min-height:42px;font:inherit;font-weight:500;color:inherit;background:white;border:1px solid #9baeb9;padding:7px;border-radius:5px}
+button{width:auto;padding:7px 15px;background:#eff6f5;color:#005a54;font-size:14px;border-color:#b3cecd;cursor:pointer}select:focus-visible,button:focus-visible{outline:3px solid #197791;outline-offset:2px}
+#result{background:#e7f3f0;padding:16px 20px;border-left:4px solid #08756e;font-size:17px}
+#gap{font:bold 26px Georgia,serif;display:block;color:#075f58}#note,footer,p.hint{font-size:14px;color:#425969}#note{min-height:30px}
+.source{display:flex;justify-content:space-between;font-size:15px;gap:6px;flex-wrap:wrap;margin:15px 0 6px;font-variant-numeric:tabular-nums}
+.track{display:flex;height:34px;overflow:hidden;border-radius:3px;background:#e5e9ec}
+.track span{display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#fff;border-right:2px solid white}
+.neg{background:#ae472b}.neu{background:#61758a}.pos{background:#00776d}
+table{font-variant-numeric:tabular-nums;border-collapse:collapse;text-align:right;width:100%;font-size:15px;margin:22px 0}
+th,td{padding:8px 4px;border-bottom:1px solid #dae2e5}th:first-child{text-align:left}thead tr{color:#425969;font-size:14px}i{display:inline-block;width:.72em;height:.72em;margin-right:.5em}
+footer{border-top:1px solid #cbdbdf;padding-top:16px}summary{cursor:pointer;font-weight:650}details{margin:16px 0 24px}
+@media(max-width:530px){main{padding:19px 15px}table,thead tr{font-size:13px}form{gap:9px}label{flex-basis:100%}td,th{padding:8px 2px}#gap{font-size:22px}.track span{font-size:12px}#note{min-height:0}#result{padding:12px}}
+</style>
+<main>
+<header>Rutgers MSDS &nbsp; / &nbsp; Group 21 archive</header>
+<h1>How often did VADER assign a positive or negative label?</h1>
+<p>Compare the same two historical samples under different cleaning and length rules. Each bar represents one source. The gap is the share of comments with a nonneutral label minus the corresponding headline share.</p>
+<form id="controls">
+<label>Text preparation<select id="method"><option value="minimal">Minimal</option><option value="stripped">Stripped</option></select></label>
+<label>Record selection<select id="selection"><option value="all">All records</option><option value="filtered">Remove flagged rows</option></select></label>
+<label>Word count<select id="lengths"><option value="all">All lengths</option><option value="shared">Shared lengths</option><option value="balanced">Common weights</option></select></label>
+<button type="reset">Reset</button>
+</form>
+<section aria-live="polite" aria-atomic="true">
+<div id="result"><strong id="gap"></strong><span id="detail"></span></div>
+<p id="note"></p>
+<div id="bars" aria-hidden="true"></div>
+<table aria-label="VADER labels by source. Gap is Reddit minus news.">
+<thead><tr><th>Measure</th><th>News</th><th>Reddit</th><th>Gap</th></tr></thead>
+<tbody id="body"></tbody>
+</table>
+</section>
+<p class="hint">Share gaps are in percentage points (pp). The compound score runs from −1 to +1. Bar labels are rounded independently.</p>
+<details><summary>How these choices work</summary>
+<p>Minimal preparation preserves case and punctuation. Stripping removes web links and punctuation and lowercases the text. The length screen always uses the original whitespace word count.</p>
+<p>The filter excludes repeated text, repeated news titles and deletion or removal markers. The shared lengths option keeps only word counts present in both samples. The common weights option keeps the same rows and gives each length the smaller of its two source counts as weight in both sources.</p>
+<p>Historical scores at or beyond ±0.05 receive an outer label. No observed score equals either boundary. The archive has no thread identifiers, so these differences are descriptive.</p>
+</details>
+<footer>Source · Spring 2025 Group 21 saved outputs, independently rescored with VADER 3.3.2. One reviewer agreed with 6 of 20 labels. The figures describe classifications in this archive and cannot establish public opinion. No 2026 replies enter this comparison.</footer>
+<noscript>Enable JavaScript locally to explore the twelve comparisons. The printed results are in the report.</noscript>
+</main>
+<script>
+const values={"all/all/minimal":[[100.0,31.0,51.0,18.0,-0.052636,49.0],[100.0,36.0,25.0,39.0,-0.018022,75.0]],"all/all/stripped":[[100.0,32.0,50.0,18.0,-0.056036,50.0],[100.0,37.0,27.0,36.0,-0.035083,73.0]],"all/balanced/minimal":[[83.0,29.379761034,49.352032771,21.268206195,-0.037554327,50.647967229],[36.0,23.194444444,28.402777778,48.402777778,0.066260208,71.597222222]],"all/balanced/stripped":[[83.0,29.869957113,48.861836693,21.268206195,-0.039220993,51.138163307],[36.0,27.361111111,28.402777778,44.236111111,0.043014653,71.597222222]],"all/shared/minimal":[[83.0,30.120481928,49.397590361,20.481927711,-0.044610843,50.602409639],[36.0,25.0,30.555555556,44.444444444,0.058561111,69.444444444]],"all/shared/stripped":[[83.0,31.325301205,48.192771084,20.481927711,-0.048707229,51.807228916],[36.0,27.777777778,30.555555556,41.666666667,0.046494444,69.444444444]],"filtered/all/minimal":[[99.0,31.313131313,50.505050505,18.181818182,-0.053167677,49.494949495],[96.0,36.458333333,22.916666667,40.625,-0.008672917,77.083333333]],"filtered/all/stripped":[[99.0,32.323232323,49.494949495,18.181818182,-0.05660202,50.505050505],[96.0,37.5,25.0,37.5,-0.026444792,75.0]],"filtered/balanced/minimal":[[82.0,29.531276186,49.01112368,21.457600134,-0.03721266,50.98887632],[36.0,23.194444444,28.402777778,48.402777778,0.066260208,71.597222222]],"filtered/balanced/stripped":[[82.0,30.021472264,48.520927602,21.457600134,-0.038879327,51.479072398],[36.0,27.361111111,28.402777778,44.236111111,0.043014653,71.597222222]],"filtered/shared/minimal":[[82.0,30.487804878,48.780487805,20.731707317,-0.045154878,51.219512195],[36.0,25.0,30.555555556,44.444444444,0.058561111,69.444444444]],"filtered/shared/stripped":[[82.0,31.707317073,47.56097561,20.731707317,-0.04930122,52.43902439],[36.0,27.777777778,30.555555556,41.666666667,0.046494444,69.444444444]]};
+const $=id=>document.getElementById(id);
+function sign(v,n=2){return (v<0?'−':v>0?'+':'')+Math.abs(v).toFixed(n)}
+function update(){
+const key=[$('selection').value,$('lengths').value,$('method').value].join('/');
+const [a,b]=values[key];
+$('gap').textContent=sign(b[5]-a[5])+' percentage points';
+$('detail').textContent=b[5].toFixed(2)+'% of comments and '+a[5].toFixed(2)+'% of headlines received a positive or negative label.';
+$('note').textContent=({all:'Every retained row has the same weight within its source.',shared:'Only the 14 word counts present in both sources contribute. Each row counts once.',balanced:'The same 14 shared lengths contribute with identical length weights in both sources. Sample sizes count rows before weighting.'})[$('lengths').value];
+$('bars').replaceChildren();$('body').replaceChildren();
+const color=['neg','neu','pos'];
+[a,b].forEach((row,j)=>{
+const title=document.createElement('div'); title.className='source';
+title.textContent=(j?'Reddit comments':'News headlines')+'  ·  n = '+row[0];$('bars').append(title);
+const track=document.createElement('div');track.className='track';
+row.slice(1,4).forEach((v,i)=>{const s=document.createElement('span');s.className=color[i];s.style.width=v+'%';s.textContent=v.toFixed(0)+'%';track.append(s)});$('bars').append(track)});
+['Rows','Negative','Neutral','Positive','Mean score','Nonneutral'].forEach((name,i)=>{
+const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';
+if(i>0&&i<4){const swatch=document.createElement('i');swatch.className=color[i-1];th.append(swatch)}
+th.append(name);tr.append(th);
+for (const v of [a[i],b[i],b[i]-a[i]]){const td=document.createElement('td');const delta=tr.children.length===3;
+td.textContent=i===0?(delta?'—':String(v)):i===4?sign(v,4):delta?sign(v)+' pp':v.toFixed(2)+'%';tr.append(td)}
+$('body').append(tr)})}
+$('controls').addEventListener('change',update);$('controls').addEventListener('reset',event=>{event.preventDefault();for(const s of document.querySelectorAll('select'))s.selectedIndex=0;update()});update();
+</script>
+</html>

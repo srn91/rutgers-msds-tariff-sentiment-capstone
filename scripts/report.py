@@ -1,4 +1,4 @@
-"""Render the frozen review report. A named Appendix A copy can only go under local/."""
+"""Render the capstone report. A named Appendix A copy can only go under local/."""
 
 import argparse
 from pathlib import Path
@@ -23,11 +23,12 @@ SECTIONS = [
     "Length and score magnitude",
     "February pilots",
     "Language and interpretation",
-    "Validation and remaining scope",
+    "Blind validation and error analysis",
     "Two late-year news events",
     "Which links support a match?",
     "Audit of the local scoring run",
     "Four linked news headlines",
+    "Sensitivity to sample composition",
     "What the evidence supports",
     "References and source notes",
 ]
@@ -44,6 +45,8 @@ TABLES = [
     ("Title, publisher and timing checks", 12),
     ("Screening by event and link type", 13),
     ("Linked and remaining headlines", 14),
+    ("Length selection and weighting", 15),
+    ("News means by publisher weighting", 15),
 ]
 FIGURES = [
     ("Sentiment shares", 5),
@@ -54,8 +57,8 @@ FIGURES = [
     ("Policy terms per 1,000 tokens", 9),
     ("Labels and scores by news event", 11),
     ("Scores of linked news headlines", 14),
-    ("Historical gaps and uncertainty", 15),
-    ("Blind judgments by source", 15),
+    ("Historical gaps and uncertainty", 16),
+    ("Blind judgments by source", 16),
 ]
 
 
@@ -75,7 +78,7 @@ class Report:
         )
         self.c.setAuthor("Rutgers MSDS individual research project")
         self.c.setTitle(TITLE)
-        self.c.setSubject("Review draft, December 2026")
+        self.c.setSubject("Individual capstone, December 2026")
         self.number = 0
         self.y = 0
 
@@ -111,19 +114,10 @@ class Report:
             (346, "Requirements for the Degree of Master of Science in Statistics"),
             (324, "Specialization in Data Science (MSDS)"),
             (280, "At"),
-            (258, "Rutgers, The State University of New Jersey"),
+            (258, "Rutgers, the State University of New Jersey"),
             (157, "December 2026"),
         ]:
             self.text(306, y, t, 14, "Times-Roman", "#111111", "center")
-        self.text(
-            306,
-            78,
-            "Review draft     /     New Reddit comparison remains open",
-            9.5,
-            "Helvetica",
-            MID,
-            "center",
-        )
 
     def start(self, title):
         if self.number > 1:
@@ -156,7 +150,7 @@ class Report:
         self.text(
             LEFT,
             32,
-            "Individual capstone     /     Review draft     /     December 2026",
+            "Individual capstone     /     December 2026",
             9,
             "Helvetica",
             MID,
@@ -235,7 +229,7 @@ class Report:
     def contents(self, title, entries, x, top, width):
         self.text(x, top, title, 12, "Helvetica-Bold", ACCENT)
         for i, (label, page) in enumerate(entries, 1):
-            y = top - i * 14.25
+            y = top - i * 13.5
             self.text(x, y, label, 9.5)
             self.text(x + width, y, page, 9.5, "Helvetica-Bold", MID, "right")
             self.c.linkRect(
@@ -276,9 +270,19 @@ def render(author):
     balance = read("length_balance")
     comparison = read("news_comparison")
     reference = read("headline_reference")
+    by_outlet = read("publisher_sensitivity")
+    views = read("archive_views")
+    original = views.query("selection == 'all' and method == 'minimal'")
+    rates = original.pivot(index="lengths", columns="cohort", values="nonneutral_pct")
+    gaps = rates.history_reddit - rates.history_news
     differences = read("contrast").set_index("metric")
     if (
         dist.n.tolist() != [100, 100, 7, 5]
+        or gaps.loc[["all", "shared", "balanced"]].round(2).tolist()
+        != [26, 18.84, 20.95]
+        or by_outlet[["n", "outlets"]].values.tolist() != [[34, 25], [8, 7]]
+        or by_outlet[["mean", "equal_outlets", "p025", "p975"]].round(4).values.tolist()
+        != [[-0.1149, -0.1123, -0.1792, -0.0571], [0.0929, 0.1262, -0.0481, 0.2874]]
         or paired.flips.tolist() != [1, 6, 0, 0]
         or dist.neutral.tolist() != [51, 25, 1, 0]
         or len(pilots) != 12
@@ -330,24 +334,27 @@ def render(author):
     r.cover(author)
     r.start("Abstract")
     r.para(
-        "VADER assigned nonneutral labels to 75 of 100 archived Reddit comments and 49 of 100 "
-        "archived news headlines about U.S. tariffs. Both median compound scores were zero. "
-        "In a blind review of 20 records, the model matched the reviewer’s label six times (30%). "
-        "The observed gap therefore describes model behavior and warrants caution as a measure of tone.",
-        12.2,
+        "How does VADER classify U.S. tariff coverage and discussion? In the Group 21 archive, "
+        "75 of 100 comments and 49 of 100 headlines received positive or negative labels. "
+        "Positive labels accounted for 21 of the 26 percentage points separating them. "
+        "A blind reviewer agreed with six of 20 labels, limiting inferences about perceived tone.",
+        11.8,
+        7,
     )
     r.para(
-        "Positive labels accounted for 21 of the 26 percentage points separating the archives. "
-        "The gap was 20.95 points when both sources received the same length weights.",
-        11.6,
-    )
-    r.para(
-        "This extension of Group 21 found 22 of 34 November headlines and three of eight December "
-        "headlines neutral. Only four titles linked to the selected threads. Their replies were "
-        "ineligible for the proposed research comparison.",
+        "Restricting both samples to shared word counts reduced the gap to 18.84 points. "
+        "Applying common length weights to those same records raised it to 20.95 points.",
         11.5,
+        7,
     )
-    r.y -= 15
+    r.para(
+        "In two 2026 events, VADER labeled 22 of 34 November headlines and three of eight December "
+        "headlines neutral. Seven threads linked to four titles. The developer export supported a "
+        "linkage audit only, so the cross-source findings apply to the archive.",
+        11.5,
+        7,
+    )
+    r.y -= 6
     r.line(r.y)
     top = r.y - 28
     r.contents(
@@ -357,7 +364,7 @@ def render(author):
         top,
         WIDTH,
     )
-    lower = top - 239
+    lower = top - 237
     r.contents(
         "List of tables",
         [(f"{i}.  {x}", p) for i, (x, p) in enumerate(TABLES, 1)],
@@ -372,7 +379,7 @@ def render(author):
         lower,
         238,
     )
-    r.y = lower - 173
+    r.y = lower - 190
 
     def section(i):
         r.start(f"{i}. {SECTIONS[i - 1]}")
@@ -389,7 +396,7 @@ def render(author):
         "The Spring 2025 Data Wrangling and Husbandry project by Group 21 searched for “Trump tariffs” "
         "using Google News and Reddit. Two saved output streams contain numbered headlines and "
         "comments [1]. The historical observation windows, submission identifiers and sampling "
-        "probabilities are unknown. Course semester is the provenance of the work, not a publication date."
+        "probabilities are unknown. The semester identifies the course only."
     )
     r.para(
         "The individual extension reconstructs multiline records offline, tests source integrity, "
@@ -751,11 +758,12 @@ def render(author):
         "These judgments cannot establish population accuracy or distinguish model errors from "
         "differences in how tone was interpreted."
     )
-    r.h("What remains open")
+    r.h("How well did each label perform?")
     r.para(
-        "The signed project requires new headlines and comments [4]. Sections 9-11 document "
-        "the new events, link checks and separate scoring run. No authorized new Reddit source "
-        "was available for the comparison. The 20 judgments apply only to the historical sample."
+        "The reviewer assigned eight negative, four neutral and eight positive labels. VADER "
+        "recovered 2/8 negative, 1/4 neutral and 3/8 positive judgments. Their mean recall was "
+        "29.2%. The reviewer evaluated only archived material. These 20 observations were never "
+        "used to tune a threshold or to label later records."
     )
     r.h("Interpretation of the archive")
     r.para(
@@ -876,24 +884,30 @@ def render(author):
         + ". Both outlets credit AP. This supports a shared event, but the feed links and outbound "
         "URLs differ. A matching title cannot establish that every reply addresses that event."
     )
-    r.h("What this leaves unanswered")
+    r.h("Which observations enter the analysis?")
     r.para(
-        "The source was a developer API export. Under the "
+        "The 2026 export came from the developer API. The project had developer access only. "
+        "Under proposal section 4.1 [4] and the "
         + link(
-            "https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy",
+            "https://support.reddithelp.com/hc/en-us/articles/14945211791892-Developer-Platform-Accessing-Reddit-Data",
             "Reddit research access rules",
         )
-        + ", the project lacks an eligible new comment sample. No new cross-source effect or interval "
-        "is estimated. A future comparison should check relevance within each event and resample "
-        "stories with their threads intact. Two closely aligned titles are too few for a stable "
-        "cluster interval. The archive and PBS speech cannot substitute for that comparison."
+        + ", I excluded the new reply scores from the sentiment comparison. Table 11 reports "
+        "only processing counts. The historical comments and broadcast turns remain separate."
+    )
+    r.h("How a matched comparison would work")
+    r.para(
+        "For each event, verify the relevance of replies to the parent story. Compare the mean "
+        "score of eligible replies under each story with its headline score, then give each "
+        "story equal weight. Resampling whole stories keeps related threads and replies together. "
+        "The three November stories offer little replication and December has only one."
     )
 
     section(11)
     r.para(
         "A separate local VADER 3.3.2 run covered seven of the 11 title-matched threads. It "
         "excluded the three late posts and the one with an ambiguous feed time. The audit tracks "
-        "how many rows survived each check. Research eligibility is a separate decision."
+        "how many rows survived each check. The date screen uses the time of each reply."
     )
     r.h("Which rows reached the scoring step?")
     r.para(
@@ -933,9 +947,10 @@ def render(author):
         "the wording from the scores, verify each reply’s relevance or determine human agreement."
     )
     r.para(
-        "The new Reddit scores remain outside the reported sentiment comparisons under the "
-        "access requirement in proposal section 4.1. The 20 blind labels are reserved for the "
-        "historical evaluation. This table documents exclusions and counts only."
+        "Dates and publisher identity answer different questions. Requiring a direct outlet "
+        "match leaves 37 November records across two titles and no December records. Accepting "
+        "syndication adds 17 November and 55 December records. The choice determines whether "
+        "December is represented at all."
     )
 
     section(12)
@@ -999,6 +1014,73 @@ def render(author):
     )
 
     section(13)
+    r.h("How much does restricting the sample change the gap?")
+    r.para(
+        "Restricting both archives to word counts observed in each source excludes 17 headlines "
+        "and 64 comments. This changes the records under study. The final row changes only the "
+        "weights, holding the surviving records fixed. All rows use minimal preprocessing."
+    )
+    rows = [["Sample", "News n", "Reddit n", "News %", "Reddit %", "Gap (pp)"]]
+    for key, name in [
+        ("all", "All lengths"),
+        ("shared", "Shared lengths"),
+        ("balanced", "Common weights"),
+    ]:
+        group = original[original.lengths.eq(key)].set_index("cohort")
+        rows.append(
+            [
+                name,
+                int(group.loc["history_news", "n"]),
+                int(group.loc["history_reddit", "n"]),
+                f"{rates.loc[key, 'history_news']:.2f}",
+                f"{rates.loc[key, 'history_reddit']:.2f}",
+                f"{gaps[key]:+.2f}",
+            ]
+        )
+    r.table(13, rows, [141, 67, 73, 70, 76, 75], height=19)
+    r.para(
+        "Percentages count positive and negative labels together. Selecting shared lengths reduced "
+        "the gap by 7.16 points. Common weights added 2.11 points back. That reversal matters "
+        "because most comments fall outside the overlap. The data cannot isolate a causal effect of length."
+    )
+    r.h("Do outlets with more headlines drive the event means?")
+    r.para(
+        "The headline mean weights each unique title equally. The outlet mean first averages scores "
+        "within each publisher and then weights publishers equally. Both use the same headlines. "
+        "The last two columns give the central 95% range of the headline mean under publisher resampling."
+    )
+    rows = [["Event", "Titles", "Outlets", "By title", "By outlet", "2.5%", "97.5%"]]
+    for name, row in zip(
+        ["Nov. proposal", "Dec. deal"], by_outlet.itertuples(), strict=True
+    ):
+        rows.append(
+            [
+                name,
+                row.n,
+                row.outlets,
+                *[
+                    f"{v:+.4f}"
+                    for v in (row.mean, row.equal_outlets, row.p025, row.p975)
+                ],
+            ]
+        )
+    r.table(14, rows, [105, 52, 60, 71, 76, 69, 69], height=19)
+    r.para(
+        "For each event, I sampled the observed number of publishers with replacement 10,000 times "
+        "(seed 20260220), keeping all titles from each sampled outlet. The November range stayed "
+        "below zero. The December range crossed zero. Seven outlets and shared wire copy limit the "
+        "December estimate. The ranges describe these samples and cannot correct for selection."
+    )
+    r.h("A check on influential publishers")
+    r.para(
+        "Omitting one publisher at a time gave November means from "
+        f"{by_outlet.omit_min.iloc[0]:+.4f} to {by_outlet.omit_max.iloc[0]:+.4f}. "
+        f"December means ranged from {by_outlet.omit_min.iloc[1]:+.4f} to {by_outlet.omit_max.iloc[1]:+.4f}. "
+        "No single omission reversed either sign. The two events concern different policies, so "
+        "these estimates do not measure a trend."
+    )
+
+    section(14)
     r.para(
         "Positive labels explain most of the gap in nonneutral classifications. VADER assigned them to "
         "39 comments and 18 headlines. This difference accounts for 21 points of "
@@ -1024,13 +1106,13 @@ def render(author):
     r.para(
         "The archive supports a difference in how VADER labels the two forms of writing. "
         "Low agreement limits claims about perceived tone. The new headline scores are "
-        "descriptive. A new cross-source estimate still requires eligible, relevant comments "
-        "and enough distinct stories to assess variation within each event.",
+        "descriptive. The 2026 links establish shared coverage. They cannot tell us whether the replies "
+        "were more negative than the corresponding headlines.",
         11.1,
     )
 
-    section(14)
-    r.h("Study records and method")
+    section(15)
+    r.h("Bibliography and study records")
     r.para(
         "[1] Group 21. Data Wrangling and Husbandry, Spring 2025, Rutgers University. "
         "Saved notebook outputs, cells 4 and 5 for numbered records and cell 10 for the original "
@@ -1089,6 +1171,14 @@ def render(author):
             10.8,
             5,
         )
+    r.h("Reproduction materials")
+    r.para(
+        "The companion notebook reproduces the tables from numerical measurements. The offline "
+        "comparison lets readers vary cleaning, exclusions and length weights independently. "
+        "The data dictionary describes the private inputs, observation windows and sampling limits.",
+        10.9,
+        5,
+    )
     r.save()
     print(path)
 

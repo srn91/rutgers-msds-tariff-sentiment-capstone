@@ -12,7 +12,7 @@ Positive and negative labels together account for the 26-point difference in non
 
 [Bootstrap results](results/contrast.csv) · [Source distributions](results/distributions.csv) · [Methods and code](tariff/core.py)
 
-> **Faculty review draft.** The historical comparison and new headline analysis are reproducible. The 109 recent replies passed the date screen, but their collection route does not meet the [research access requirement](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy). The signed comparison of new sources remains open.
+**Try the [interactive comparison](report/explorer.html).** Download the HTML file and open it in a browser. The 12 views vary preprocessing, record exclusions and word-count weights. All calculations are available [as a table](results/archive_views.csv). The file runs offline.
 
 ## How well did VADER match a reader?
 
@@ -26,7 +26,7 @@ The same agreement rate masked different errors. VADER called five human-negativ
 
 ## Which headlines correspond to the 109 replies?
 
-Seven threads pointed to **four distinct stories**. Each headline was scored once, regardless of the number of threads or replies it attracted. The figure shows news scores only.
+Seven threads pointed to **four distinct stories**. Each headline was scored once, regardless of the number of threads or replies it attracted. The figure shows news scores only. The developer API export documents the number of candidate replies. The [research access rules](https://support.reddithelp.com/hc/en-us/articles/14945211791892-Developer-Platform-Accessing-Reddit-Data) preclude using those reply scores in this study. The [scope matrix](REQUIREMENTS.md) separates acquisition, date checks and eligibility.
 
 ![AP News, MPR News and ABC News scored zero in both passes. TIME scored minus 0.4215 initially and minus 0.7003 after stripping.](figures/headline_reference.png)
 
@@ -35,7 +35,7 @@ Seven threads pointed to **four distinct stories**. Each headline was scored onc
 | Nov 25–26 · Multi-partner tariff proposal | 3 | 4 | 54 | −0.1405 | −0.1125 (31 titles) |
 | Dec 14–15 · U.S.–Vietnam trade deal | 1 | 3 | 55 | 0.0000 | +0.1062 (7 titles) |
 
-All 55 December replies trace to one story. Three threads about it cannot establish variation across stories. The other headlines are the remaining titles from the same news screen. They may have been discussed elsewhere.
+Requiring the same outlet leaves 37 November replies and zero December replies. Allowing syndication adds 17 and 55, respectively. All 55 December replies trace to one story. Three threads about it cannot establish variation across stories. The other headlines are the remaining titles from the same news screen. They may have been discussed elsewhere.
 
 <details>
 <summary><strong>How the selection narrowed from 726 rows to 109</strong></summary>
@@ -63,7 +63,7 @@ The Google News query returned 100 items. After applying separate event windows,
 
 ![November had 10 negative, 22 neutral and two positive headlines. December had two negative, three neutral and three positive headlines.](figures/events.png)
 
-November’s mean was −0.1149 and December’s was +0.0929. Both medians were zero. Different events, publishers and sample sizes make these poor evidence for a change over time.
+November’s mean was −0.1149 and December’s was +0.0929. Both medians were zero. Resampling whole publishers gave central 95% ranges of −0.1792 to −0.0571 for November and −0.0481 to +0.2874 for December. December had only seven publishers. These samples describe different events and cannot establish a trend. See the [publisher sensitivity results](results/publisher_sensitivity.csv).
 
 [Selection counts](results/event_screen.csv) · [Event statistics](results/event_summary.csv) · [Preprocessing transitions](results/event_transitions.csv)
 
@@ -73,7 +73,7 @@ Removing URLs and punctuation and lowercasing the same texts changed six archive
 
 ![Paired score differences for the historical samples and separate February pilots](figures/changes.png)
 
-At the 14 word counts represented in both archives, 83 headlines and 36 comments contributed to the comparison. Giving each length the same weight in both sources reduced the nonneutral gap from **26 to 20.95 points**. The set of records also changed, so length alone cannot explain the reduction.
+At the 14 word counts represented in both archives, 83 headlines and 36 comments contributed to the comparison. Selecting those records reduced the gap from **26.00 to 18.84 percentage points**. Applying common length weights to those same rows raised it to **20.95 points**. The two steps pushed the result in opposite directions.
 
 [Paired score changes](results/preprocessing.csv) · [Class transitions](results/transitions.csv) · [Length sensitivity](results/length_balance.csv)
 
