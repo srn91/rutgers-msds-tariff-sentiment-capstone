@@ -17,23 +17,23 @@ def test_sanitized_notebook():
             if out.output_type == "display_data":
                 assert set(out.data) == {"text/plain", "image/png"}
                 charts.append(base64.b64decode(out.data["image/png"]))
-    assert len(charts) == 6
+    assert len(charts) == 7
     assert set(charts) == {p.read_bytes() for p in Path("figures").glob("*.png")}
 
 
 def test_report_structure_and_references():
     doc = PdfReader("report/analysis.pdf")
-    assert len(doc.pages) == 11
+    assert len(doc.pages) == 13
     pages = [p.extract_text() for p in doc.pages]
     assert "Author omitted" in pages[0]
     assert all(
         x in pages[1]
         for x in ["Abstract", "Table of contents", "List of tables", "List of figures"]
     )
-    assert all(f"{i}. " in pages[i + 1] for i in range(1, 10))
-    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8, 10], 1):
+    assert all(f"{i}. " in pages[i + 1] for i in range(1, 12))
+    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8, 10, 11, 12], 1):
         assert f"TABLE {i}" in pages[page - 1]
-    for i, page in enumerate([5, 5, 6, 7, 7, 9], 1):
+    for i, page in enumerate([5, 5, 6, 7, 7, 9, 11], 1):
         assert f"FIGURE {i}" in pages[page - 1]
     assert "Exact agreement was 6 of 20 (30%)" in pages[9]
     assert "Blind review confusion matrix" in pages[1]
@@ -41,6 +41,19 @@ def test_report_structure_and_references():
     assert "no completed labels" not in " ".join(pages)
     assert "human evaluation pending" not in " ".join(pages)
     assert "No authorized new Reddit source" in pages[9]
+    assert "22 of 34" in pages[1] and "11/35" in pages[10]
+    assert "No new comment text entered VADER" in " ".join(pages[11].split())
+    assert "Outside date rule" in pages[11]
+    assert (
+        len(
+            [
+                a
+                for a in doc.pages[11]["/Annots"]
+                if a.get_object().get("/A", {}).get("/URI")
+            ]
+        )
+        == 4
+    )
     urls = {
         a.get_object().get("/A", {}).get("/URI", "") for a in doc.pages[-1]["/Annots"]
     }

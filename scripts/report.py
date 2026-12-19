@@ -24,6 +24,8 @@ SECTIONS = [
     "February pilots",
     "Language and interpretation",
     "Validation and remaining scope",
+    "Two late-year news events",
+    "Which links support a match?",
     "References and source notes",
 ]
 TABLES = [
@@ -35,6 +37,8 @@ TABLES = [
     ("Publisher headlines", 8),
     ("Broadcast turns", 8),
     ("Blind review confusion matrix", 10),
+    ("News selection and classification", 11),
+    ("Title, publisher and timing checks", 12),
 ]
 FIGURES = [
     ("Sentiment shares", 5),
@@ -43,6 +47,7 @@ FIGURES = [
     ("Word-count distributions", 7),
     ("Length versus signed score", 7),
     ("Policy terms per 1,000 tokens", 9),
+    ("Labels and scores by news event", 11),
 ]
 
 
@@ -105,7 +110,7 @@ class Report:
         self.text(
             306,
             78,
-            "Review draft     /     New Reddit collection remains open",
+            "Review draft     /     New Reddit comparison remains open",
             9.5,
             "Helvetica",
             MID,
@@ -222,7 +227,7 @@ class Report:
     def contents(self, title, entries, x, top, width):
         self.text(x, top, title, 12, "Helvetica-Bold", ACCENT)
         for i, (label, page) in enumerate(entries, 1):
-            y = top - i * 17
+            y = top - i * 15.4
             self.text(x, y, label, 9.5)
             self.text(x + width, y, page, 9.5, "Helvetica-Bold", MID, "right")
             self.c.linkRect(
@@ -253,6 +258,12 @@ def render(author):
         .loc[labels, labels]
     )
     overall = review.loc["all_blind"]
+    recent = (
+        read("event_summary")
+        .query("variant == 'unique'")
+        .merge(read("event_screen"), on="event", validate="one_to_one")
+    )
+    links = read("link_audit")
     if (
         dist.n.tolist() != [100, 100, 7, 5]
         or paired.flips.tolist() != [1, 6, 0, 0]
@@ -264,6 +275,13 @@ def render(author):
         or overall.agreement != 0.30
         or overall.expected_agreement != 0.32
         or round(overall.kappa, 3) != -0.029
+        or recent[
+            ["n", "negative", "neutral", "positive", "changed", "flips"]
+        ].values.tolist()
+        != [[34, 10, 22, 2, 2, 1], [8, 2, 3, 3, 0, 0]]
+        or recent.endpoints.sum() != 0
+        or links.threads.tolist() != [3, 1, 4, 3]
+        or links.titles.tolist() != [2, 1, 2, 2]
     ):
         raise ValueError(
             "The evidence has changed. Reconcile the narrative before rendering."
@@ -284,10 +302,10 @@ def render(author):
         12.2,
     )
     r.para(
-        "Seven headlines from February 20-23, 2026 and five consecutive PBS News Hour turns "
-        "provide separate tests of the workflow. No authorized new Reddit sample was available, "
-        "so the planned same-event comparison remains open.",
-        12.2,
+        "In two new 2026 news samples, VADER labeled 22 of 34 November headlines and three of eight "
+        "December headlines neutral. The February pilots remain separate. A provenance check found "
+        "candidate links, but research access for new Reddit comments remains unresolved.",
+        11.6,
     )
     r.y -= 15
     r.line(r.y)
@@ -299,7 +317,7 @@ def render(author):
         top,
         WIDTH,
     )
-    lower = top - 208
+    lower = top - 216
     r.contents(
         "List of tables",
         [(f"{i}.  {x}", p) for i, (x, p) in enumerate(TABLES, 1)],
@@ -314,7 +332,7 @@ def render(author):
         lower,
         238,
     )
-    r.y = lower - 140
+    r.y = lower - 158
 
     def section(i):
         r.start(f"{i}. {SECTIONS[i - 1]}")
@@ -336,7 +354,7 @@ def render(author):
     r.para(
         "The individual extension reconstructs multiline records offline, tests source integrity, "
         "reruns VADER, evaluates paired changes and measures uncertainty. It also examines a dated "
-        "news pilot and a separate broadcast example. No historical record enters either pilot."
+        "news pilot, a broadcast example and two later news events. Table 1 covers the original four cohorts. Table 9 accounts for the late-year headlines."
     )
     r.table(
         1,
@@ -620,7 +638,7 @@ def render(author):
     )
     r.para(
         "Historical headlines include publisher suffixes. Some mentions can come from outlet names. "
-        "The high rate of “court” in seven new headlines reflects event selection. Each occurrence "
+        "The high rate of “court” in seven February headlines reflects event selection. Each occurrence "
         "adds 12.5 per 1,000 in that 80-token sample, so the apparent precision is limited."
     )
     r.h("What these measures can establish")
@@ -681,10 +699,9 @@ def render(author):
     )
     r.h("What remains open")
     r.para(
-        "The approved project requires fresh headlines and Reddit comments [4]. The February headlines "
-        "document one event. No authorized new Reddit source was available. Historical comments and "
-        "broadcast speech cannot fill that gap. A matched collection would need a shared time window, "
-        "a documented search and thread identifiers for grouped resampling."
+        "The signed project requires new headlines and comments [4]. Sections 9 and 10 document "
+        "the fresh news and the metadata check. No authorized new Reddit source was available "
+        "for scoring. The 20 historical judgments cannot validate performance on the new events."
     )
     r.h("Conclusion")
     r.para(
@@ -694,6 +711,131 @@ def render(author):
     )
 
     section(9)
+    r.para(
+        "The Google News search for “US tariffs” returned its limit of 100 stories from 50 publishers "
+        "over a rolling 30 days. The run started December 19, 2026 at 02:29 UTC (December 18 in New "
+        "Jersey). Feed dates span November 19 to December 18. All 100 URLs were distinct. The two "
+        "saved formats agreed and no headline was blank."
+    )
+    r.h("How the two samples were selected")
+    r.para(
+        "I chose two windows after reviewing the available dates and topics, before computing scores. "
+        "For November 25-26, a title had to mention tariffs and a partner, country group or capacity "
+        "term. For December 14-15 it had to name Vietnam and mention tariffs or a trade deal. The "
+        "data dictionary lists every search term. Of 58 in-window stories, 15 failed the title screen."
+    )
+    r.para(
+        "I removed the recorded outlet suffix, kept the earliest copy of each normalized title and "
+        "scored each remaining title once. Scores below -0.05 and above +0.05 define the outer "
+        "classes. The endpoints are neutral. Neither endpoint appeared in either pass."
+    )
+    r.table(
+        9,
+        [
+            [
+                "Event",
+                "In dates",
+                "Outlets",
+                "Unique n",
+                "Negative",
+                "Neutral",
+                "Positive",
+            ]
+        ]
+        + [
+            [name, a.in_window, a.publishers, a.n, a.negative, a.neutral, a.positive]
+            for name, a in zip(["Nov. proposal", "Dec. deal"], recent.itertuples())
+        ],
+        [108, 65, 61, 70, 69, 63, 66],
+        height=19,
+    )
+    r.fig(7, "events", 174)
+    r.para(
+        "Bars show counts within each event. The shaded region marks the neutral interval. "
+        "Restoring the repeated November title raises the negative share from 10/34 (29.4%) to "
+        "11/35 (31.4%). Stripping surface cues changed two November scores and moved one neutral "
+        "label to negative. No December score changed.",
+        11.1,
+    )
+    r.para(
+        "Median lengths were 11 and 12.5 words. Spearman correlations of length with signed "
+        "score were +0.32 and -0.07, respectively. A single December headline moves its class "
+        "share by 12.5 points. Shared reporting and selection by topic limit interpretation. "
+        "These samples cannot establish a shift in opinion.",
+        11.1,
+    )
+
+    section(10)
+    r.para(
+        "I checked whether the supplied metadata could link specific news stories to discussions. "
+        "The collection used “US tariffs OR Trump tariffs”, newest first, with a rolling month filter, "
+        "up to 25 posts per community and the first 20 available comments per post. The saved files "
+        "contain 726 rows under 46 posts. This audit uses identifiers, titles, links and timestamps "
+        "only. No new comment text entered VADER."
+    )
+    r.h("From a title match to a candidate event")
+    r.para(
+        "After removing the feed’s outlet suffix, I normalized Unicode, HTML entities, case and "
+        "spacing. Seven titles matched 11 submissions with nine distinct outbound URLs. The "
+        "screen accepts the same or following UTC date, then checks publisher domain and timestamp "
+        "order. This retrospective rule tests proximity, not article identity."
+    )
+    r.table(
+        10,
+        [["Metadata check", "Threads", "Titles", "November event", "December event"]]
+        + [
+            [name, a.threads, a.titles, a.proposal, a.vietnam]
+            for name, a in zip(
+                [
+                    "Outlet and time agree",
+                    "Feed time follows post",
+                    "Different outlet",
+                    "Outside date rule",
+                ],
+                links.itertuples(),
+            )
+        ],
+        [164, 65, 58, 109, 106],
+        height=20,
+    )
+    r.para(
+        "Three posts align with two November headlines at AP and "
+        + link(
+            "https://time.com/article/2026/11/26/china-brazil-eu-push-back-against-trump-tariffs/",
+            "TIME",
+        )
+        + ". One BBC post precedes the recorded feed time by about six hours. Feed times can be "
+        "coarse, so I flag that order. Two Canada posts followed their story by six and eight "
+        "calendar days. A third late post concerned U.S. politics. All three are outside the screen."
+    )
+    r.para(
+        "Four timely posts linked to AP coverage under headlines published by "
+        + link(
+            "https://www.mprnews.org/story/2026/11/26/china-and-other-us-trading-partners-hit-back-at-trumps-new-tariff-plans",
+            "MPR News",
+        )
+        + " and "
+        + link(
+            "https://abcnews.com/Business/wireStory/us-vietnam-sign-trade-deal-includes-boeing-planes-138918765",
+            "ABC News",
+        )
+        + ". Both outlets credit AP. This supports a shared event, but the feed links and outbound "
+        "URLs differ. A matching title cannot establish that every reply addresses that event."
+    )
+    r.h("What this leaves unanswered")
+    r.para(
+        "The source was a developer API export. Under the "
+        + link(
+            "https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy",
+            "Reddit research access rules",
+        )
+        + ", the project lacks an eligible new comment sample. No new cross-source effect or interval "
+        "is estimated. A future comparison should check relevance within each event and resample "
+        "stories with their threads intact. Two closely aligned titles are too few for a stable "
+        "cluster interval. The archive and PBS speech cannot substitute for that comparison."
+    )
+
+    section(11)
     r.h("Study records and method")
     r.para(
         "[1] Group 21. Data Wrangling and Husbandry, Spring 2025, Rutgers University. "

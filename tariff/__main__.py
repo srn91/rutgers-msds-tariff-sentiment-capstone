@@ -7,7 +7,9 @@ import pandas as pd
 
 from .core import SIZES, TERMS, classify, contrast, from_local, summarize
 from .evaluation import blind_sample, evaluate, summarize_confusion
-from .plots import render
+from .events import event_tables, load_news, replay, score_news
+from .linkage import audit_links, validate_counts
+from .plots import render, render_events
 from .reconcile import check_evidence
 
 
@@ -17,7 +19,16 @@ def save(frame, stem):
     frame.to_parquet(stem.with_suffix(".parquet"), index=False)
 
 
-def build(local=False, labels=None, output=Path(".")):
+def build(local=False, labels=None, output=Path("."), capture=None):
+    if capture is not None:
+        news = load_news(capture)
+        audit, detail = audit_links(news, capture)
+        validate_counts(audit)
+        events = event_tables(*score_news(news))
+        save(detail, Path("local/derived/thread_audit"))
+    else:
+        events = replay()
+        audit = validate_counts(pd.read_parquet("results/link_audit.parquet"))
     root = Path("local/inputs")
     register = pd.read_csv("results/sources.csv", dtype=str)
     if local:
@@ -86,9 +97,14 @@ def build(local=False, labels=None, output=Path(".")):
         pilots=pilot,
         contrast=contrast(data),
     )
+    tables.update(events, link_audit=audit)
     for name, table in tables.items():
         save(table, output / "results" / name)
     render(data, tables, output / "figures")
+    render_events(tables, output / "figures")
+    print("Event news re-scored" if capture else "Event news replay")
+    print(tables["event_screen"].to_string(index=False))
+    print(audit.to_string(index=False))
     print("Local VADER re-score" if local else "Replay of text-free measurements")
     print(tables["audit"].to_string(index=False))
     return tables
@@ -103,5 +119,10 @@ if __name__ == "__main__":
         "--labels", type=Path, help="Completed blind CSV, with --local only"
     )
     parser.add_argument("--output", type=Path, default=Path("."))
+    parser.add_argument(
+        "--capture",
+        type=Path,
+        help="Private data folder containing raw/ and metadata/. Score news and check thread metadata only.",
+    )
     args = parser.parse_args()
-    build(args.local, args.labels, args.output)
+    build(args.local, args.labels, args.output, args.capture)

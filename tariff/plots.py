@@ -200,3 +200,85 @@ def render(data, tables, out):
         )
     fig.supxlabel("Change in compound score (stripped minus minimal)", fontsize=11)
     finish(fig, out / "changes.png")
+
+
+def render_events(tables, out):
+    """Show individual scores and class counts without mixing the two news windows."""
+    from .events import NAMES as event_names
+
+    fig, axes = plt.subplots(
+        2,
+        2,
+        figsize=(10, 3.9),
+        width_ratios=[1.1, 1.7],
+        gridspec_kw={"hspace": 0.8, "wspace": 0.22},
+    )
+    summary = tables["event_summary"].query("variant=='unique'").set_index("event")
+    scores = tables["event_scores"]
+    for idx, (key, title) in enumerate(event_names.items()):
+        row = summary.loc[key]
+        a, b = axes[idx]
+        a.set_title(f"{title}  (n={int(row.n)})", loc="left", fontsize=11, pad=7)
+        a.set(xlim=(0, 100), ylim=(-0.65, 0.65))
+        a.axis("off")
+        start = 0
+        for label, color in zip(LABELS, COLORS):
+            size = row[label + "_pct"]
+            a.barh(0, size, left=start, height=0.82, color=color)
+            a.text(
+                start + size / 2,
+                0,
+                str(int(row[label])),
+                ha="center",
+                va="center",
+                color="white",
+                weight="bold",
+                fontsize=10,
+            )
+            start += size
+        sample = scores.loc[(scores.event == key) & (~scores.repeat), "score"]
+        b.axvspan(-0.05, 0.05, color="#E6EBF0")
+        b.axvline(0, lw=0.7, color="#9AABBF")
+        for value, count in sample.value_counts().items():
+            color = COLORS[LABELS.index(classify(value, strict=True))]
+            b.scatter(
+                [value],
+                [0],
+                s=34 * count,
+                color=color,
+                alpha=0.88,
+                edgecolor="white",
+                linewidth=0.7,
+            )
+            if count >= 3:
+                b.text(
+                    value,
+                    0,
+                    str(count),
+                    color="white",
+                    fontsize=9,
+                    ha="center",
+                    va="center",
+                    weight="bold",
+                )
+        b.set(xlim=(-1, 1), ylim=(-1, 1), yticks=[], xticks=[-1, -0.5, 0, 0.5, 1])
+        b.tick_params(labelsize=9)
+        b.spines["left"].set_visible(False)
+        b.set_title(
+            f"Mean {row['mean']:+.3f}    ·    Median {row['median']:.2f}",
+            fontsize=10,
+            loc="left",
+            pad=7,
+        )
+    for i, (label, color) in enumerate(zip(LABELS, COLORS)):
+        axes[1, 0].text(
+            i * 0.345,
+            -0.42,
+            label.title(),
+            transform=axes[1, 0].transAxes,
+            color=color,
+            weight="bold",
+            fontsize=10,
+        )
+    axes[1, 1].set_xlabel("Compound score   ·   Dot area shows frequency", fontsize=10)
+    finish(fig, out / "events.png")

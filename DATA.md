@@ -47,3 +47,36 @@ The primary variant follows the evidence pack. Collapse whitespace, remove lower
 Exact duplicates are excess occurrences after minimal normalization within a single source, keeping the first. The deduplicated variant removes only these. The filtered variant also excludes unavailable-text markers and repeated news titles identified after case folding and dropping the final publisher suffix for matching only. Labels still use the same minimal score. One duplicate also carries a placeholder flag. Exclusion uses the union of flags. Blank fields are never interpreted as neutral sentiment.
 
 [The review report](report/analysis.pdf) describes the study limitations. The private named report uses the Rutgers Appendix A cover, including the specialization wording from the supplied template.
+
+## Late-year capture
+
+The private capture directory contains `raw/` and `metadata/`. The supplied run timestamp is 2026-12-19 02:29:54 UTC (December 18, 9:29 p.m. in New Jersey). It was set once before retrieval. It does not measure the exact return time of each record. The UTC suffix explains the December 19 filenames.
+
+### News sampling and scoring
+
+- The two `raw/news_tariffs_raw_20261219` files hold the same 100 Google News RSS results. The GNews query was `US tariffs`, period `30d`, maximum 100. Observed publication times range from 2026-11-19 08:00:00 to 2026-12-18 19:05:39 UTC. All 100 feed URLs, IDs and full strings were unique. There were 50 publishers, no blanks and one extra normalized title. The generated news ID depends on the collector's Python hash and order. Use the stored URL for joins within this frozen capture.
+- The collection includes publisher, title, feed description, URL, publication timestamp, query, period, retrieval time and platform. Only titles are scored. Remove the exact stored publisher suffix, then use Unicode NFKC, HTML unescaping, case folding and collapsed spaces for matching. Preserve original case and punctuation for the minimal score. Choose the earliest feed copy within a window, breaking ties by URL. No near-duplicate or syndicated-story independence assumption is made.
+- The two screens are retrospective, selected after inspecting coverage and before scoring. All dates are inclusive UTC calendar dates. They select relevant news independently of Reddit. They are not two samples of a single event.
+- **November 25–26, 2026.** Require a whole word `tariff` or `tariffs` and at least one of China, EU, European Union, Brazil, 14, partner, partners, capacity, countries or factories. Of 44 in-window titles, 35 meet both tests. The earliest-copy rule retains 34 from 25 publishers.
+- **December 14–15, 2026.** Require Vietnam and either tariff, tariffs or the phrase trade deal. Of 14 in-window titles, eight meet both tests, from seven outlets. The remaining 42 records in the 100-item feed fall outside both windows. Keyword selection can omit relevant stories or retain ambiguous ones.
+- Score minimal and stripped text with the baseline functions after removing the suffix. Apply proposal §4.2 strictly, assigning both exact endpoints to neutral. There were zero endpoint hits. This choice preserves the earlier analysis and allows direct comparison of threshold conventions.
+
+### Metadata audit only
+
+The collector searched five communities for `US tariffs OR Trump tariffs` with the month filter, newest posts first, a maximum of 25 submissions per community and up to the first 20 available comments after discarding unexpanded branches. Four communities contributed rows. The filter applies to posts. Recorded comment times span 2026-11-21 12:16:48 to 2026-12-18 23:48:27 UTC. The raw 726 rows are not an eligible research sample. No author data is needed.
+
+Read only projected comment and submission identifiers, submission titles, communities, timestamps and query fields from both `raw/reddit_tariffs_raw_20261219` files. Match the normalized submission title to the normalized headline. Check the 11 resulting IDs and their candidate URLs against both files under `metadata/api_20261219T024656711109Z/reddit_threads`. The shared metadata retrieval time is 2026-12-19 02:46:56 UTC. Ignore the earlier offline placeholder export. Verify each permalink, post chronology and article host. The private crosswalk stays in `local/derived/thread_audit` in both formats. It contains no comment bodies.
+
+Require a matching publication date or the next UTC calendar day for the timing screen. This is a retrospective rule, not an elapsed 24-hour limit. Flag a feed time later than the post even on the same date. The BBC case is ambiguous because 75/100 feeds show exactly 08:00 UTC. Distinct URLs may also reflect tracking parameters. Publisher agreement means the outbound domain matches the outlet on the feed. It does not prove that a Google News redirect resolves to the exact canonical page.
+
+Three timely threads agree with the outlet, including two linked to the same [TIME article](https://time.com/article/2026/11/26/china-brazil-eu-push-back-against-trump-tariffs/). Four timely threads link to AP under titles syndicated by [MPR](https://www.mprnews.org/story/2026/11/26/china-and-other-us-trading-partners-hit-back-at-trumps-new-tariff-plans) and [ABC](https://abcnews.com/Business/wireStory/us-vietnam-sign-trade-deal-includes-boeing-planes-138918765). The other three posts lag by two, six and eight days. All three fall outside the time rule. These are provenance checks only. The [research access requirement](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy) remains unresolved for this developer API capture.
+
+### Additional paired result tables
+
+| Stem | Meaning |
+|---|---|
+| `event_screen` | Dates, in-window totals, failures of the keyword rule, excess normalized titles, retained titles and publisher counts. |
+| `event_scores` | Sorted numerical news measurements, including the repeat for sensitivity. Each row is an event code, repeat flag, whitespace length and the two compound scores. |
+| `event_summary` | Disjoint events, each with a unique-title estimate and a with-repeats sensitivity run on overlapping observations. Do not sum variants. Delta is stripped minus minimal. Correlations use the minimal signed score or its absolute value. |
+| `event_transitions` | All nine primary-to-stripped combinations per event, unique titles only. |
+| `link_audit` | Mutually exclusive metadata checks. Threads, distinct titles, publisher matches and counts by screened event. Three late posts belong to neither screened event. No individual thread identifiers or URLs appear in this table. |
