@@ -318,6 +318,7 @@ def contrast(d, draws=10000):
         ("mean_compound", lambda a: a.mean(axis=-1)),
         ("negative_pct", lambda a: 100 * (a <= -0.05).mean(axis=-1)),
         ("nonneutral_pct", lambda a: 100 * (abs(a) >= 0.05).mean(axis=-1)),
+        ("positive_pct", lambda a: 100 * (a >= 0.05).mean(axis=-1)),
     ]:
         point = fun(reddit) - fun(news)
         lo, hi = np.quantile(fun(boot[1]) - fun(boot[0]), [0.025, 0.975])

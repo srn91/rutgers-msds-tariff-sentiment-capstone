@@ -1,0 +1,5 @@
+event,group,n,negative,neutral,positive,mean,median,clean_mean,flips
+proposal,linked,3,1,2,0,-0.1405,0,-0.233433333333,0
+proposal,remaining,31,9,20,2,-0.112458064516,0,-0.127258064516,1
+vietnam,linked,1,0,1,0,0,0,0,0
+vietnam,remaining,7,2,2,3,0.106171428571,0,0.106171428571,0

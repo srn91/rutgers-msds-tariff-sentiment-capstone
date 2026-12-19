@@ -37,7 +37,7 @@ For every stem below, `results/` contains CSV and Parquet versions. CSV floats u
 | `confusion` | Counts by cohort, human class (row) and VADER class (column). All nine cells per matrix include explicit zeros. The balanced 20-record matrix equals the elementwise sum of the two 10-record matrices. Use either the combined matrix or the two source matrices to avoid double-counting. |
 | `agreement` | Review count, diagonal matches, agreement fraction, expected agreement from class marginals and unweighted Cohen’s kappa by cohort. Expected agreement is the sum of products of human and model proportions for each class. Kappa is (observed − expected) / (1 − expected), undefined if expected is one. |
 | `length` | Whitespace-token minimum, quartiles, median, mean, maximum, Pearson and Spearman correlations with signed score, and Spearman correlation with absolute score. Ranks use average ties. |
-| `contrast` | Historical Reddit minus historical news. Mean score in compound units and share differences in percentage points. Central 95% percentile range under independent within-source resampling, 10,000 draws, NumPy seed 20260220. Missing thread and story IDs preclude cluster resampling. |
+| `contrast` | Historical Reddit minus historical news. Mean score in compound units and share differences in percentage points, including the positive and negative contributions to the nonneutral gap. Central 95% percentile range under independent within-source resampling, 10,000 draws, NumPy seed 20260220. Missing thread and story IDs preclude cluster resampling. |
 | `terms` | Occurrences, all eligible tokens and rates per 1,000 tokens by cohort. Count lowercase ASCII letter runs after HTTP link removal. Count repetitions, combine singular and plural, and retain all eligible tokens in the denominator. See the fixed eight-term vocabulary in the scoring module. |
 
 ### Scoring and exclusions
@@ -101,3 +101,62 @@ The original run uses a thread’s position in the reviewed chronological crossw
 ## Historical length sensitivity
 
 `length_balance` reports weighted nonneutral percentages and the Reddit-minus-news difference in percentage points. Use only archive word counts observed in both sources. For each length, compute each source's own nonneutral rate, then give both rates the same weight equal to the smaller source count at that length divided by the sum of all such minima. The raw sum of minima is 24. It is a weight denominator, not a count of actual record pairs. The primary sample covers 83 headlines and 36 comments across 14 shared lengths. The filtered version repeats the calculation after the baseline exclusions. Records from February and the late-year files never enter this calculation.
+
+
+## News reference and source differences
+
+The four reference titles are a subset of the 42 screened event headlines. They never enter a second copy of the main sample. The shared `headline_reference` table reports the feed outlet, publication date, link type, whitespace length and paired scores and labels. Public outlet names are shortened for readability. It contains no Reddit scores, post keys, raw titles or reply text.
+
+The private build matches selected feed URLs to unique screened news records and checks event identity. It keeps one row for a repeated story even when several threads point to the same URL. `news_comparison` partitions each event into linked and remaining titles, so the groups are disjoint. The replay preserves multiplicities when different titles have identical numerical features. The remaining group means no link was found among the seven selected threads. It makes no statement about broader readership.
+
+The historical nonneutral share equals positive plus negative shares. The same 10,000 within-source bootstrap samples produce all three differences. The point estimates add to 26 percentage points. Do not add interval endpoints. The archive lacks thread identifiers, which limits the precision of row resampling.
+
+## Private rerun
+
+Keep all source material under the ignored `local/` directory. See [input contracts and source notes](#local-input-contract) for the approved archives and transcript boundaries. Never open the original notebook in an executing kernel. Never export original records, comments, blind IDs, signed forms or credentials to Git.
+
+```bash
+python -m tariff.extract
+python -m tariff --local --labels local/deliverables/Human_Labeling.csv
+CAPSTONE_LOCAL=1 python scripts/run_notebook.py
+python -m pytest -q
+python scripts/report.py --author "Your full name"
+```
+
+The extractor checks the two archive digests and reads only named data members and saved stdout. The CLI compares pilot results and historical summaries with the research capture. Local raw and scored records stay under `local/inputs/` and `local/derived/`. The named report and original-format blind worksheet go to `local/deliverables/`. The worksheet is never overwritten by the CLI.
+
+### Verify the late-year capture
+
+With the paired original files described in the [data dictionary](#late-year-capture), point the following variable to the directory containing `raw/` and `metadata/`. The command uses the existing snapshots. It makes no network requests. Use `--capture` without `--local` to replay the baseline while re-scoring the news. Set both to rerun everything supported by the local evidence.
+
+```bash
+export CAPSTONE_CAPTURE="$HOME/capstone-tariff-sentiment/data"
+python -m tariff --local --capture "$CAPSTONE_CAPTURE"
+CAPSTONE_LOCAL=1 python scripts/run_notebook.py
+python scripts/report.py
+python -m pytest -q
+```
+
+The news and thread metadata digests guard the reviewed inputs. The detailed linkage check stays in `local/derived/`. The notebook reads the same capture variable and rechecks the exported tables. Unset `CAPSTONE_CAPTURE` for a text-free replay.
+
+### Audit a supplied local score export
+
+The optional audit expects one complete four-pair export under the ignored `local/matched_vader/` directory. Use the exact folder containing the scores and three summaries. This step checks an existing run offline. It never collects or scores new Reddit text. Only screening counts pass to the shared tables.
+
+```bash
+export CAPSTONE_CAPTURE="$HOME/capstone-tariff-sentiment/data"
+export CAPSTONE_MATCHED_RUN="$PWD/local/matched_vader/run_20261219T031229868868Z"
+python -m tariff --local --capture "$CAPSTONE_CAPTURE" --matched-run "$CAPSTONE_MATCHED_RUN"
+CAPSTONE_LOCAL=1 python scripts/run_notebook.py
+python scripts/report.py
+python -m pytest -q
+unset CAPSTONE_MATCHED_RUN CAPSTONE_CAPTURE
+```
+
+The notebook checks the same local artifacts when both paths are set. A clone with neither path set can replay the shared aggregate evidence. See [screening checks and limits](#local-scoring-export).
+
+### Reproduce the completed review
+
+The original blank worksheet stays in `local/inputs/`. The completed copy is `local/deliverables/Human_Labeling.csv`, the default for `--local`. Only the human label column changed. The reviewer saw one record at a time and chose positive, neutral or negative for expressed tone. The evaluator regenerates the seeded sample and rejects missing or duplicate IDs, source or text changes and missing or invalid labels. It never fills in a judgment.
+
+Private re-scoring checks all 20 pairs and writes aggregate results under `local/evaluation/` and `results/`. Only cohort-level counts and agreement statistics are shared. Replaying a clone uses the frozen aggregate counts and requires no individual labels.

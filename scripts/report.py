@@ -27,6 +27,8 @@ SECTIONS = [
     "Two late-year news events",
     "Which links support a match?",
     "Audit of the local scoring run",
+    "Four linked news headlines",
+    "What the evidence supports",
     "References and source notes",
 ]
 TABLES = [
@@ -41,6 +43,7 @@ TABLES = [
     ("News selection and classification", 11),
     ("Title, publisher and timing checks", 12),
     ("Screening by event and link type", 13),
+    ("Linked and remaining headlines", 14),
 ]
 FIGURES = [
     ("Sentiment shares", 5),
@@ -50,6 +53,9 @@ FIGURES = [
     ("Length versus signed score", 7),
     ("Policy terms per 1,000 tokens", 9),
     ("Labels and scores by news event", 11),
+    ("Scores of linked news headlines", 14),
+    ("Historical gaps and uncertainty", 15),
+    ("Blind judgments by source", 15),
 ]
 
 
@@ -229,7 +235,7 @@ class Report:
     def contents(self, title, entries, x, top, width):
         self.text(x, top, title, 12, "Helvetica-Bold", ACCENT)
         for i, (label, page) in enumerate(entries, 1):
-            y = top - i * 15.4
+            y = top - i * 14.25
             self.text(x, y, label, 9.5)
             self.text(x + width, y, page, 9.5, "Helvetica-Bold", MID, "right")
             self.c.linkRect(
@@ -268,6 +274,9 @@ def render(author):
     links = read("link_audit")
     flow = read("run_screen")
     balance = read("length_balance")
+    comparison = read("news_comparison")
+    reference = read("headline_reference")
+    differences = read("contrast").set_index("metric")
     if (
         dist.n.tolist() != [100, 100, 7, 5]
         or paired.flips.tolist() != [1, 6, 0, 0]
@@ -305,6 +314,15 @@ def render(author):
         ]
         or flow.empty_after_cleaning.sum() != 0
         or balance.gap_pp.round(2).tolist() != [20.95, 20.61]
+        or reference.outlet.tolist() != ["AP News", "MPR News", "TIME", "ABC News"]
+        or reference.score.tolist() != [0.0, 0.0, -0.4215, 0.0]
+        or reference.clean_score.tolist() != [0.0, 0.0, -0.7003, 0.0]
+        or comparison[["n", "negative", "neutral", "positive"]].values.tolist()
+        != [[3, 1, 2, 0], [31, 9, 20, 2], [1, 0, 1, 0], [7, 2, 2, 3]]
+        or differences.loc["positive_pct", ["reddit_minus_news", "p025", "p975"]]
+        .round(4)
+        .tolist()
+        != [21.0, 9.0, 33.0]
     ):
         raise ValueError(
             "The evidence has changed. Reconcile the narrative before rendering."
@@ -319,16 +337,15 @@ def render(author):
         12.2,
     )
     r.para(
-        "This individual extension of the Spring 2025 Group 21 project rescored the same texts "
-        "under two processing rules. Stripping surface cues changed six comment labels and one "
-        "headline label. Longer texts tended to receive scores farther from zero.",
-        12.2,
+        "Positive labels accounted for 21 of the 26 percentage points separating the archives. "
+        "The gap was 20.95 points when both sources received the same length weights.",
+        11.6,
     )
     r.para(
-        "In two new 2026 news samples, VADER labeled 22 of 34 November headlines and three of eight "
-        "December headlines neutral. The February pilots remain separate. A local scoring run "
-        "passed file checks, but its Reddit source was ineligible for the research comparison.",
-        11.6,
+        "This extension of Group 21 found 22 of 34 November headlines and three of eight December "
+        "headlines neutral. Only four titles linked to the selected threads. Their replies were "
+        "ineligible for the proposed research comparison.",
+        11.5,
     )
     r.y -= 15
     r.line(r.y)
@@ -340,7 +357,7 @@ def render(author):
         top,
         WIDTH,
     )
-    lower = top - 223
+    lower = top - 239
     r.contents(
         "List of tables",
         [(f"{i}.  {x}", p) for i, (x, p) in enumerate(TABLES, 1)],
@@ -355,7 +372,7 @@ def render(author):
         lower,
         238,
     )
-    r.y = lower - 171
+    r.y = lower - 173
 
     def section(i):
         r.start(f"{i}. {SECTIONS[i - 1]}")
@@ -437,7 +454,10 @@ def render(author):
     ]
     for name, a in zip(
         ["Mean compound", "Negative share (pp)", "Nonneutral share (pp)"],
-        read("contrast").itertuples(),
+        differences.loc[["mean_compound", "negative_pct", "nonneutral_pct"]]
+        .reset_index()
+        .itertuples(),
+        strict=True,
     ):
         rows.append(
             [
@@ -737,7 +757,7 @@ def render(author):
         "the new events, link checks and separate scoring run. No authorized new Reddit source "
         "was available for the comparison. The 20 judgments apply only to the historical sample."
     )
-    r.h("Conclusion")
+    r.h("Interpretation of the archive")
     r.para(
         "VADER more often assigned nonneutral labels to archived comments, even after removing "
         "repeated or unavailable text. Low agreement with the reviewer limits any inference that "
@@ -919,6 +939,97 @@ def render(author):
     )
 
     section(12)
+    r.para(
+        "The 109 in-window replies came from seven threads pointing to four news stories. "
+        "I counted each feed URL once, regardless of the number of replies or threads. Three "
+        "stories concern the November tariff proposal and one concerns the December agreement. "
+        "Figure 8 shows only publisher headlines. It contains no scores from the new replies."
+    )
+    r.fig(8, "headline_reference", 177)
+    r.para(
+        "AP News, MPR News and ABC News received zero in both passes. TIME received -0.4215 "
+        "with minimal preprocessing and -0.7003 after stripping. All four labels were stable. "
+        "Zero indicates that VADER found no net polarity in that wording. It does not establish "
+        "impartiality or the economic effect of the policy."
+    )
+    r.h("How do these headlines compare with the other coverage?")
+    r.para(
+        "The table separates the four linked titles from the other eligible news in the two "
+        "date windows. Each title contributes once. A remaining headline had no link among "
+        "the seven selected threads. It may have been discussed elsewhere."
+    )
+    r.table(
+        12,
+        [
+            [
+                "Event and titles",
+                "n",
+                "Negative",
+                "Neutral",
+                "Positive",
+                "Mean",
+                "Stripped",
+            ]
+        ]
+        + [
+            [
+                label,
+                a.n,
+                a.negative,
+                a.neutral,
+                a.positive,
+                f"{a.mean:+.4f}",
+                f"{a.clean_mean:+.4f}",
+            ]
+            for label, a in zip(
+                ["Nov. linked", "Nov. remaining", "Dec. linked", "Dec. remaining"],
+                comparison.itertuples(),
+                strict=True,
+            )
+        ],
+        [118, 35, 70, 65, 65, 72, 77],
+        height=19,
+    )
+    r.para(
+        "Mean and stripped columns give mean compound scores. One negative story drives the "
+        "November linked mean. December has a single linked headline. This descriptive check "
+        "cannot establish an association between tone and selection into discussion, or measure "
+        "how readers reacted to the stories.",
+        11.2,
+    )
+
+    section(13)
+    r.para(
+        "Positive labels explain most of the gap in nonneutral classifications. VADER assigned them to "
+        "39 comments and 18 headlines. This difference accounts for 21 points of "
+        "the 26-point gap. Negative labels contributed the remaining five points."
+    )
+    r.fig(9, "archive_gaps", 148)
+    r.para(
+        "The negative-share range includes zero. The positive-share range runs from 9 to 33 "
+        "points under independent row resampling. The original data lack thread and story "
+        "identifiers, so the range may understate uncertainty. The two component ranges cannot "
+        "be added to obtain the range for the combined gap.",
+        11.1,
+    )
+    r.fig(10, "blind_review", 143)
+    r.para(
+        "The two sources each had three matches out of ten, but their errors differed. Five "
+        "headlines the reviewer considered negative received neutral labels. VADER labeled "
+        "nine of ten reviewed comments as positive or negative. Each source panel uses "
+        "ten observations. The combined matrix uses the same judgments.",
+        11.1,
+    )
+    r.h("Conclusion")
+    r.para(
+        "The archive supports a difference in how VADER labels the two forms of writing. "
+        "Low agreement limits claims about perceived tone. The new headline scores are "
+        "descriptive. A new cross-source estimate still requires eligible, relevant comments "
+        "and enough distinct stories to assess variation within each event.",
+        11.1,
+    )
+
+    section(14)
     r.h("Study records and method")
     r.para(
         "[1] Group 21. Data Wrangling and Husbandry, Spring 2025, Rutgers University. "

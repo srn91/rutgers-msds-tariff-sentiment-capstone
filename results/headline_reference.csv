@@ -1,0 +1,5 @@
+panel,day,outlet,match_type,words,score,clean_score,label,clean_label
+proposal,2026-11-25,AP News,direct,13,0,0,neutral,neutral
+proposal,2026-11-26,MPR News,syndicated,13,0,0,neutral,neutral
+proposal,2026-11-26,TIME,direct,10,-0.4215,-0.7003,negative,negative
+vietnam,2026-12-14,ABC News,syndicated,18,0,0,neutral,neutral

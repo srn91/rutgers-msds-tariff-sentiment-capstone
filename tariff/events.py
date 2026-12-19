@@ -229,3 +229,124 @@ def replay():
             for name in ["scores", "screen"]
         )
     )
+
+
+def linked_news(news, links):
+    """Score one publisher title per eligible feed URL. No comment outcomes are used."""
+    sample, _ = screen(news)
+    eligible = links.loc[
+        links.tier.isin(["same_outlet", "other_outlet"]), ["panel", "url", "tier"]
+    ].drop_duplicates()
+    if eligible.url.duplicated().any() or len(eligible) != 4:
+        raise ValueError("Expected four distinct stories with consistent link types")
+    selected = eligible.merge(
+        sample.loc[~sample.repeat], on="url", how="left", validate="one_to_one"
+    )
+    if (
+        not selected.panel.eq(selected.event).all()
+        or not selected.source_platform.eq("google_news").all()
+    ):
+        raise ValueError("A linked URL is absent from its screened news window")
+    # Only the publisher name, day, sample category and numerical results leave this step.
+    vader = SentimentIntensityAnalyzer()
+    rows = []
+    for r in selected.itertuples():
+        text = prepare(r.title)
+        score = vader.polarity_scores(text)["compound"]
+        stripped = vader.polarity_scores(clean(text))["compound"]
+        rows.append(
+            dict(
+                panel=r.panel,
+                day=r.day,
+                outlet=r.publisher.split(" - ")[0].replace("Time Magazine", "TIME"),
+                match_type="direct" if r.tier == "same_outlet" else "syndicated",
+                words=len(text.split()),
+                score=score,
+                clean_score=stripped,
+                label=strict(score),
+                clean_label=strict(stripped),
+            )
+        )
+    return pd.DataFrame(rows).sort_values(["day", "outlet"], ignore_index=True)
+
+
+def check_reference(ref, scores, flow):
+    """Reconcile the public reference to the private screening counts and wider news samples."""
+    cols = [
+        "panel",
+        "day",
+        "outlet",
+        "match_type",
+        "words",
+        "score",
+        "clean_score",
+        "label",
+        "clean_label",
+    ]
+    if (
+        list(ref) != cols
+        or len(ref) != 4
+        or ref.isna().any().any()
+        or ref.duplicated(["day", "outlet"]).any()
+    ):
+        raise ValueError("Invalid headline reference")
+    expected = {
+        ("proposal", "2026-11-25", "AP News", "direct"),
+        ("proposal", "2026-11-26", "MPR News", "syndicated"),
+        ("proposal", "2026-11-26", "TIME", "direct"),
+        ("vietnam", "2026-12-14", "ABC News", "syndicated"),
+    }
+    if set(ref[cols[:4]].itertuples(index=False, name=None)) != expected:
+        raise ValueError("Review headline provenance")
+    keys = ["panel", "match_type"]
+    if ref.groupby(keys).size().to_dict() != flow.set_index(keys).stories.to_dict():
+        raise ValueError("Story counts disagree with the screening audit")
+    for prefix in ["", "clean_"]:
+        if not ref[prefix + "score"].map(strict).eq(ref[prefix + "label"]).all():
+            raise ValueError("Headline classification changed")
+    features = ["event", "words", "score", "clean_score"]
+    available = scores.loc[~scores.repeat].groupby(features).size()
+    used = ref.rename(columns={"panel": "event"}).groupby(features).size()
+    if not used.le(available.reindex(used.index, fill_value=0)).all():
+        raise ValueError("Reference scores absent from wider news sample")
+    return ref
+
+
+def news_comparison(reference, scores):
+    """Partition unique news within each event, subtracting each linked title once."""
+    keys = ["event", "words", "score", "clean_score"]
+    pool = scores.loc[~scores.repeat, keys].copy()
+    linked = reference.rename(columns={"panel": "event"})[keys].copy()
+    # Different titles can have identical numeric features. The private join already
+    # established identity by URL. Only multiplicity is needed for numerical replay.
+    for group in (pool, linked):
+        group["instance"] = group.groupby(keys).cumcount()
+    tagged = pool.merge(
+        linked,
+        on=keys + ["instance"],
+        how="outer",
+        indicator=True,
+        validate="one_to_one",
+    )
+    if (tagged._merge == "right_only").any():
+        raise ValueError("Headline scores must be a subset of unique news measurements")
+    rows = []
+    for event in WINDOWS:
+        for name, condition in [("linked", "both"), ("remaining", "left_only")]:
+            g = tagged.loc[(tagged.event == event) & (tagged._merge == condition)]
+            if g.empty:
+                raise ValueError("Empty news partition")
+            labels = g.score.map(strict)
+            rows.append(
+                dict(
+                    event=event,
+                    group=name,
+                    n=len(g),
+                    **{k: int(labels.eq(k).sum()) for k in LABELS},
+                    mean=g.score.mean(),
+                    median=g.score.median(),
+                    clean_mean=g.clean_score.mean(),
+                    flips=int(labels.ne(g.clean_score.map(strict)).sum()),
+                )
+            )
+    return pd.DataFrame(rows)

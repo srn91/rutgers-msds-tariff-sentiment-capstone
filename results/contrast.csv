@@ -2,3 +2,4 @@ metric,reddit_minus_news,p025,p975,draws,seed
 mean_compound,0.034614,-0.0743459,0.1427593,10000,20260220
 negative_pct,5,-8,18,10000,20260220
 nonneutral_pct,26,13,39,10000,20260220
+positive_pct,21,9,33,10000,20260220

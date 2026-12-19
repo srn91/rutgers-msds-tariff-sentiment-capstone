@@ -15,9 +15,17 @@ from .core import (
     summarize,
 )
 from .evaluation import blind_sample, evaluate, summarize_confusion
-from .events import event_tables, load_news, replay, score_news
+from .events import (
+    event_tables,
+    load_news,
+    replay,
+    score_news,
+    linked_news,
+    check_reference,
+    news_comparison,
+)
 from .linkage import audit_links, validate_counts
-from .plots import render, render_events
+from .plots import render, render_events, render_comparisons
 from .reconcile import check_evidence
 from .run_audit import audit_run, validate_flow
 
@@ -36,9 +44,11 @@ def build(local=False, labels=None, output=Path("."), capture=None, matched_run=
         audit, detail = audit_links(news, capture)
         validate_counts(audit)
         events = event_tables(*score_news(news))
+        reference = linked_news(news, detail)
         save(detail, Path("local/derived/thread_audit"))
     else:
         events = replay()
+        reference = pd.read_parquet("results/headline_reference.parquet")
         audit = validate_counts(pd.read_parquet("results/link_audit.parquet"))
     if matched_run is not None:
         flow = audit_run(matched_run, detail, capture)
@@ -50,6 +60,7 @@ def build(local=False, labels=None, output=Path("."), capture=None, matched_run=
         else "Aggregate screening replay"
     )
     print(flow.to_string(index=False))
+    check_reference(reference, events["event_scores"], flow)
     root = Path("local/inputs")
     register = pd.read_csv("results/sources.csv", dtype=str)
     if local:
@@ -120,11 +131,17 @@ def build(local=False, labels=None, output=Path("."), capture=None, matched_run=
         length_balance=length_balance(data),
         run_screen=flow,
     )
-    tables.update(events, link_audit=audit)
+    tables.update(
+        events,
+        link_audit=audit,
+        headline_reference=reference,
+        news_comparison=news_comparison(reference, events["event_scores"]),
+    )
     for name, table in tables.items():
         save(table, output / "results" / name)
     render(data, tables, output / "figures")
     render_events(tables, output / "figures")
+    render_comparisons(tables, output / "figures")
     print("Event news re-scored" if capture else "Event news replay")
     print(tables["event_screen"].to_string(index=False))
     print(audit.to_string(index=False))
