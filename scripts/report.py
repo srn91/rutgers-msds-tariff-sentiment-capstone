@@ -34,6 +34,7 @@ TABLES = [
     ("Word counts and correlations", 7),
     ("Publisher headlines", 8),
     ("Broadcast turns", 8),
+    ("Blind review confusion matrix", 10),
 ]
 FIGURES = [
     ("Sentiment shares", 5),
@@ -104,7 +105,7 @@ class Report:
         self.text(
             306,
             78,
-            "Review draft     /     New Reddit collection and human evaluation pending",
+            "Review draft     /     New Reddit collection remains open",
             9.5,
             "Helvetica",
             MID,
@@ -243,11 +244,26 @@ def render(author):
     dist = read("distributions").query("variant == 'primary'")
     paired = read("preprocessing")
     pilots = read("pilots")
+    labels = ["negative", "neutral", "positive"]
+    review = read("agreement").set_index("cohort")
+    counts = (
+        read("confusion")
+        .query("cohort == 'all_blind'")
+        .pivot(index="human", columns="vader", values="count")
+        .loc[labels, labels]
+    )
+    overall = review.loc["all_blind"]
     if (
         dist.n.tolist() != [100, 100, 7, 5]
         or paired.flips.tolist() != [1, 6, 0, 0]
         or dist.neutral.tolist() != [51, 25, 1, 0]
         or len(pilots) != 12
+        or counts.values.tolist() != [[2, 5, 1], [1, 1, 2], [3, 2, 3]]
+        or review.matches.to_dict()
+        != {"all_blind": 6, "history_news": 3, "history_reddit": 3}
+        or overall.agreement != 0.30
+        or overall.expected_agreement != 0.32
+        or round(overall.kappa, 3) != -0.029
     ):
         raise ValueError(
             "The evidence has changed. Reconcile the narrative before rendering."
@@ -255,24 +271,22 @@ def render(author):
     r.cover(author)
     r.start("Abstract")
     r.para(
-        "VADER assigned a positive or negative label to 75 of 100 archived Reddit comments and "
-        "49 of 100 archived news headlines about U.S. tariffs. The median compound score was zero "
-        "in both samples. The clearest difference was how often the model detected sentiment, "
-        "rather than a consistent difference in direction.",
+        "VADER assigned nonneutral labels to 75 of 100 archived Reddit comments and 49 of 100 "
+        "archived news headlines about U.S. tariffs. Both median compound scores were zero. "
+        "In a blind review of 20 records, the model matched the reviewer’s label six times (30%). "
+        "The observed gap therefore describes model behavior and warrants caution as a measure of tone.",
         12.2,
     )
     r.para(
-        "This individual extension of the Spring 2025 Group 21 study rescored saved texts, "
-        "tested duplicate handling and compared two versions of each record. Stripping surface "
-        "cues changed six comment labels and one headline label. Longer texts tended to receive "
-        "scores farther from zero, especially in the comment sample.",
+        "This individual extension of the Spring 2025 Group 21 project rescored the same texts "
+        "under two processing rules. Stripping surface cues changed six comment labels and one "
+        "headline label. Longer texts tended to receive scores farther from zero.",
         12.2,
     )
     r.para(
         "Seven headlines from February 20-23, 2026 and five consecutive PBS News Hour turns "
-        "provide separate tests of the workflow. No authorized new Reddit sample was available. "
-        "The blind worksheet contains no completed labels. The same-event comparison and "
-        "human evaluation therefore remain open.",
+        "provide separate tests of the workflow. No authorized new Reddit sample was available, "
+        "so the planned same-event comparison remains open.",
         12.2,
     )
     r.y -= 15
@@ -300,7 +314,7 @@ def render(author):
         lower,
         238,
     )
-    r.y = lower - 125
+    r.y = lower - 140
 
     def section(i):
         r.start(f"{i}. {SECTIONS[i - 1]}")
@@ -622,48 +636,61 @@ def render(author):
     )
 
     section(8)
-    r.h("The signed comparison remains incomplete")
+    r.h("Blind review of 20 historical records")
     r.para(
-        "The approved project calls for newly collected news and Reddit data [4]. The new "
-        "headlines document a single event. No authorized new Reddit source permitting this "
-        "analysis was supplied. The older comments and broadcast turns cannot fill that gap. "
-        "The project cannot estimate a same-event difference between headlines and Reddit."
+        "One reviewer labeled ten headlines and ten Reddit comments individually in shuffled order, "
+        "without seeing VADER predictions. Sampling without replacement used seed 597. All 20 IDs, "
+        "sources and texts matched the original worksheet. The evaluation compares each human label "
+        "with the minimal-processing classification of the same record."
     )
     r.para(
-        "An authorized extension would record query terms, retrieval time, comment and submission "
-        "timestamps, inclusion decisions, thread identifiers and permitted retention. The comparison "
-        "would use a common event window and resample at the thread level when feasible."
+        f"Exact agreement was {int(overall.matches)} of {int(overall.n)} ({overall.agreement:.0%}). "
+        "The model matched 3 of 10 headlines and 3 of 10 comments. The matrix counts the same "
+        "20 judgments once each. Rows are human labels and columns are model labels."
     )
-    r.h("Human evaluation is pending")
-    r.para(
-        "The supplied blind worksheet contains ten historical headlines and ten historical comments. "
-        "A seeded draw without replacement within source followed by a shuffle reproduces all 20 "
-        "identifiers, source values and texts. The sheet hides model predictions. All 20 human "
-        "labels are blank."
+    body = [
+        [name.title(), *row.tolist(), int(row.sum())] for name, row in counts.iterrows()
+    ]
+    r.table(
+        8,
+        [
+            [
+                "Human label",
+                "VADER negative",
+                "VADER neutral",
+                "VADER positive",
+                "Total",
+            ],
+            *body,
+            ["Total", *counts.sum().tolist(), int(counts.values.sum())],
+        ],
+        [108, 108, 105, 109, 72],
+        height=20,
     )
     r.para(
-        "The reviewer assigns positive, neutral or negative according to expressed tone, without "
-        "consulting predictions. A neutral label is appropriate when no dominant positive or negative "
-        "tone is expressed. Approval of a policy is a separate question. The validator rejects missing "
-        "or repeated IDs, changed texts, source swaps and invalid labels."
+        "The diagonal contains two negative, one neutral and three positive matches. Five of the "
+        "eight human-negative records received neutral model labels. All five were headlines. "
+        "Four judgments crossed directly between positive and negative."
     )
     r.para(
-        "Once complete, exact agreement is the diagonal count divided by the number reviewed. "
-        "The confusion matrix places human classes in rows and VADER classes in columns. Results "
-        "will be presented by source and for the balanced 20-row review. With ten examples per "
-        "source, a single decision changes that source’s agreement by ten percentage points."
+        f"Independent assignments with the same class proportions would agree {overall.expected_agreement:.0%} "
+        f"of the time. Cohen’s kappa was {overall.kappa:.3f}, close to zero. With one reviewer and "
+        "ten records per source, a single match changes a source’s rate by ten percentage points. "
+        "These judgments cannot establish population accuracy or distinguish model errors from "
+        "differences in how tone was interpreted."
+    )
+    r.h("What remains open")
+    r.para(
+        "The approved project requires fresh headlines and Reddit comments [4]. The February headlines "
+        "document one event. No authorized new Reddit source was available. Historical comments and "
+        "broadcast speech cannot fill that gap. A matched collection would need a shared time window, "
+        "a documented search and thread identifiers for grouped resampling."
     )
     r.h("Conclusion")
     r.para(
-        "The archived comments more often carried nonneutral scores and were more sensitive to "
-        "preprocessing. This distinction persisted after excluding repeated or unavailable records. "
-        "The mean difference was small relative to its sampling uncertainty. Historical dates, "
-        "thread dependence and missing human judgments limit any stronger inference."
-    )
-    r.para(
-        "The code and paired numerical measurements support an independent replay. Raw source "
-        "texts, blind records and the signed approval stay outside the repository. The results "
-        "remain a review draft with two substantive requirements open."
+        "VADER more often assigned nonneutral labels to archived comments, even after removing "
+        "repeated or unavailable text. Low agreement with the reviewer limits any inference that "
+        "the underlying comments actually expressed stronger sentiment than the headlines."
     )
 
     section(9)

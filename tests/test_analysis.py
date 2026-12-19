@@ -19,7 +19,7 @@ from tariff.core import (
     validate_source,
     verify_numeric,
 )
-from tariff.evaluation import blind_sample, evaluate
+from tariff.evaluation import blind_sample, evaluate, summarize_confusion
 from tariff.extract import parse_stream, read_archive
 
 RAW = Path("local/inputs")
@@ -365,3 +365,72 @@ def test_reject_new_unreviewed_archive(tmp_path):
     file.write_bytes(b"changed")
     with pytest.raises(ValueError, match="differs"):
         read_archive(file)
+
+
+def test_blind_review_snapshot():
+    cm = pd.read_parquet("results/confusion.parquet")
+    summary = summarize_confusion(cm)
+    assert_frame_equal(summary, pd.read_parquet("results/agreement.parquet"))
+    assert summary.n.tolist() == [20, 10, 10]
+    assert summary.matches.tolist() == [6, 3, 3]
+    assert summary.agreement.tolist() == [0.30, 0.30, 0.30]
+    total = cm[cm.cohort == "all_blind"].pivot(
+        index="human", columns="vader", values="count"
+    )
+    assert total.loc[list(LABELS), list(LABELS)].values.tolist() == [
+        [2, 5, 1],
+        [1, 1, 2],
+        [3, 2, 3],
+    ]
+    assert summary.iloc[0].expected_agreement == pytest.approx(0.32)
+    assert summary.iloc[0].kappa == pytest.approx(-1 / 34)
+
+
+@pytest.mark.parametrize(
+    "error", ["missing", "negative", "duplicate", "mixed", "wrong_size", "unexpected"]
+)
+def test_bad_confusion_export_fails_closed(error):
+    cm = pd.read_parquet("results/confusion.parquet")
+    if error == "missing":
+        cm = cm.iloc[1:]
+    elif error == "negative":
+        cm.loc[0, "count"] = -1
+    elif error == "duplicate":
+        cm.loc[0] = cm.loc[1]
+    elif error == "mixed":
+        cm.loc[0, "count"] += 1
+        cm.loc[1, "count"] -= 1
+    elif error == "wrong_size":
+        cm.loc[
+            (cm.cohort != "history_news")
+            & (cm.human == "neutral")
+            & (cm.vader == "positive"),
+            "count",
+        ] += 1
+    elif error == "unexpected":
+        cm["id"] = "forbidden"
+    with pytest.raises(ValueError):
+        summarize_confusion(cm)
+
+
+def test_kappa_undefined_when_both_classifications_are_constant():
+    sheet, key = example_sheet()
+    key["score"] = 0.0
+    summary, _ = evaluate(sheet.assign(human_label="neutral"), sheet, key)
+    assert summary.agreement.eq(1.0).all()
+    assert summary.kappa.isna().all()
+
+
+@pytest.mark.skipif(
+    not Path("local/deliverables/Human_Labeling.csv").is_file(),
+    reason="Private blind review absent",
+)
+def test_complete_blind_review_matches_shared_aggregates():
+    _, _, records = from_local(RAW, REGISTER)
+    sheet, key = blind_sample(records)
+    answers = pd.read_csv(
+        "local/deliverables/Human_Labeling.csv", keep_default_na=False, dtype=str
+    )
+    summary, cm = evaluate(answers.iloc[::-1], sheet, key)
+    assert_frame_equal(summary, pd.read_parquet("results/agreement.parquet"))
+    assert_frame_equal(cm, pd.read_parquet("results/confusion.parquet"))

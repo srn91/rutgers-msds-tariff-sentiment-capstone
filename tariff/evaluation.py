@@ -67,15 +67,48 @@ def evaluate(completed, sheet, key):
                     dict(cohort=name, human=human, vader=predicted, count=count)
                 )
     matrix = pd.DataFrame(rows)
+    return summarize_confusion(matrix), matrix
+
+
+def summarize_confusion(matrix):
+    """Validate aggregate counts and recompute exact agreement without private rows."""
+    cohorts = {"all_blind": 20, "history_news": 10, "history_reddit": 10}
+    keys = ["cohort", "human", "vader"]
+    if (
+        list(matrix.columns) != keys + ["count"]
+        or matrix.isna().any().any()
+        or not pd.api.types.is_integer_dtype(matrix["count"])
+        or (matrix["count"] < 0).any()
+        or matrix.duplicated(keys).any()
+        or len(matrix) != 27
+        or set(matrix.cohort) != set(cohorts)
+        or set(matrix.human) != set(LABELS)
+        or set(matrix.vader) != set(LABELS)
+    ):
+        raise ValueError("Expected three complete 3 by 3 count matrices")
+    wide = matrix.pivot(index=["human", "vader"], columns="cohort", values="count")
+    if not wide.all_blind.eq(wide.history_news + wide.history_reddit).all():
+        raise ValueError("Combined counts do not equal the two source matrices")
     summary = []
-    for name, g in matrix.groupby("cohort"):
-        matches = g.loc[g.human == g.vader, "count"].sum()
+    for name, expected in cohorts.items():
+        g = matrix[matrix.cohort == name]
+        n = int(g["count"].sum())
+        if n != expected:
+            raise ValueError("Unexpected blind sample size")
+        matches = int(g.loc[g.human == g.vader, "count"].sum())
+        # Expected agreement under independent assignments with the same class proportions.
+        human = g.groupby("human")["count"].sum()
+        vader = g.groupby("vader")["count"].sum()
+        expected_pairs = int(human.dot(vader))
+        denom = n * n - expected_pairs
         summary.append(
             dict(
                 cohort=name,
-                n=g["count"].sum(),
+                n=n,
                 matches=matches,
-                agreement=matches / g["count"].sum(),
+                agreement=matches / n,
+                expected_agreement=expected_pairs / (n * n),
+                kappa=(matches * n - expected_pairs) / denom if denom else float("nan"),
             )
         )
-    return pd.DataFrame(summary), matrix
+    return pd.DataFrame(summary)

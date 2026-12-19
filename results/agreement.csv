@@ -1,0 +1,4 @@
+cohort,n,matches,agreement,expected_agreement,kappa
+all_blind,20,6,0.3,0.32,-0.0294117647059
+history_news,10,3,0.3,0.28,0.0277777777778
+history_reddit,10,3,0.3,0.42,-0.206896551724

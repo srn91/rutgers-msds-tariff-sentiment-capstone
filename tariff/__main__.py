@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from .core import SIZES, TERMS, classify, contrast, from_local, summarize
-from .evaluation import blind_sample, evaluate, validate_sheet
+from .evaluation import blind_sample, evaluate, summarize_confusion
 from .plots import render
 from .reconcile import check_evidence
 
@@ -24,30 +24,16 @@ def build(local=False, labels=None, output=Path(".")):
         data, counts, private = from_local(root, register)
         check_evidence(root, private, summarize(data))
         sheet, key = blind_sample(private)
-        original = root / "Human_Labeling.csv"
-        if not labels and original.exists():
-            candidate = pd.read_csv(original, keep_default_na=False, dtype=str)
-            verified = validate_sheet(candidate, sheet, require_labels=False)
-            if verified.human_label.ne("").all():
-                labels = original
-            else:
-                print(
-                    "Verified all 20 original blind IDs, sources and texts. 0 labels filled."
-                )
-        if labels:
-            answer = pd.read_csv(labels, keep_default_na=False, dtype=str)
-            agreement, matrix = evaluate(answer, sheet, key)
-            save(agreement, Path("local/evaluation/agreement"))
-            save(matrix, Path("local/evaluation/confusion"))
-            print(agreement.to_string(index=False))
-            print(
-                matrix.pivot(index=["cohort", "human"], columns="vader", values="count")
+        if labels is None:
+            labels = Path("local/deliverables/Human_Labeling.csv")
+        if not labels.is_file():
+            raise FileNotFoundError(
+                "Local evaluation needs the completed blind CSV. Use --labels or replay without --local."
             )
-        dest = Path("local/deliverables")
-        dest.mkdir(exist_ok=True, parents=True)
-        # Leave existing work untouched if the user has begun labeling.
-        if not (dest / "Human_Labeling.csv").exists():
-            sheet.to_csv(dest / "Human_Labeling.csv", index=False)
+        answer = pd.read_csv(labels, keep_default_na=False, dtype=str)
+        agreement, matrix = evaluate(answer, sheet, key)
+        save(agreement, Path("local/evaluation/agreement"))
+        save(matrix, Path("local/evaluation/confusion"))
         save(private, Path("local/derived/scored"))
         pilot = register.merge(
             private[["record_id", "words", "score", "clean_score"]],
@@ -64,6 +50,8 @@ def build(local=False, labels=None, output=Path(".")):
     else:
         if labels:
             raise ValueError("Blind evaluation requires --local")
+        matrix = pd.read_parquet("results/confusion.parquet")
+        agreement = summarize_confusion(matrix)
         data = pd.read_parquet("results/measurements.parquet")
         counts = pd.read_parquet("results/terms.parquet")
         pilot = pd.read_parquet("results/pilots.parquet")
@@ -76,8 +64,8 @@ def build(local=False, labels=None, output=Path(".")):
         pilot[fields].sort_values(fields, ignore_index=True),
         pilots.sort_values(fields, ignore_index=True),
     )
-    if not labels:
-        print("Human evaluation pending. No agreement or confusion matrix estimated.")
+    print(agreement.to_string(index=False))
+    print(matrix.pivot(index=["cohort", "human"], columns="vader", values="count"))
     if (
         set(counts.term) != set(TERMS)
         or set(counts.cohort) != set(SIZES)
@@ -90,6 +78,8 @@ def build(local=False, labels=None, output=Path(".")):
         raise ValueError("Invalid vocabulary or counts")
     tables = summarize(data)
     tables.update(
+        agreement=agreement,
+        confusion=matrix,
         measurements=data,
         terms=counts,
         sources=register,

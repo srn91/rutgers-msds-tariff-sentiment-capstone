@@ -31,11 +31,16 @@ def test_report_structure_and_references():
         for x in ["Abstract", "Table of contents", "List of tables", "List of figures"]
     )
     assert all(f"{i}. " in pages[i + 1] for i in range(1, 10))
-    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8], 1):
+    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8, 10], 1):
         assert f"TABLE {i}" in pages[page - 1]
     for i, page in enumerate([5, 5, 6, 7, 7, 9], 1):
         assert f"FIGURE {i}" in pages[page - 1]
-    assert "Human evaluation is pending" in pages[9]
+    assert "Exact agreement was 6 of 20 (30%)" in pages[9]
+    assert "Blind review confusion matrix" in pages[1]
+    assert "Blind review confusion matrix" in pages[9]
+    assert "no completed labels" not in " ".join(pages)
+    assert "human evaluation pending" not in " ".join(pages)
+    assert "No authorized new Reddit source" in pages[9]
     urls = {
         a.get_object().get("/A", {}).get("/URI", "") for a in doc.pages[-1]["/Annots"]
     }
