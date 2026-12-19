@@ -4,7 +4,7 @@ Rutgers MSDS individual capstone · December 2026 review draft
 
 **The archived comments received nonneutral VADER labels more often than the headlines, 75% versus 49%.** Both samples had a median compound score of zero. Missing historical dates and thread IDs limit this comparison. The approved same-event comparison remains open because there is no authorized new Reddit sample. In the completed blind review, VADER agreed with the reviewer on **6 of 20 records (30%)**. The label gap describes model behavior. Evidence for a difference in expressed tone is weak.
 
-[Read the 13-page report](report/analysis.pdf) · [Signed scope and feedback](REQUIREMENTS.md) · [Explore the executed notebook](analysis.ipynb) · [Data dictionary](DATA.md) · [Source register](results/sources.csv)
+[Read the 14-page report](report/analysis.pdf) · [Signed scope and feedback](REQUIREMENTS.md) · [Explore the executed notebook](analysis.ipynb) · [Data dictionary](DATA.md) · [Source register](results/sources.csv)
 
 ![Source-specific VADER shares, with separate denominators for the historical sources and the two unmatched pilots](figures/labels.png)
 
@@ -22,6 +22,10 @@ This individual extension reconstructs multiline records, tests the analysis aga
 | February 20, 2026 PBS speech | 5 | 3 | 0 | 2 | +0.0502 | 0 |
 
 The historical nonneutral gap was 26 percentage points. An exploratory within-source row bootstrap gave a central 95% range of 13 to 39 points. The analogous mean difference was +0.0346, with a range from −0.0743 to +0.1428. Repeated stories and thread dependence may make these intervals too narrow. The results describe selected wording and do not establish policy stance, public opinion or a change over time.
+
+### Compare archived records at the same lengths
+
+The historical labels were nonneutral for 75% of comments and 49% of headlines. Fourteen exact word counts occur in both sources, covering 36 comments and 83 headlines. Weighting each shared length equally across sources gives 71.60% and 50.65%, respectively, a **20.95 percentage point gap**. The [length sensitivity table](results/length_balance.csv) also shows the filtered gap of 20.61 points. Because the sample changes, this comparison cannot isolate a causal effect of length.
 
 ## Blind review
 
@@ -53,7 +57,20 @@ Both medians were zero. Reintroducing the repeated November title increased the 
 
 **What matched?** The [metadata check](results/link_audit.csv) found 11 submissions matching seven headlines after title normalization. Three submissions agreed on outlet and timing. Four timely links pointed to AP stories carried by other publishers, one had uncertain feed timing and three were late. A title match cannot show that an individual reply addresses the story.
 
-**What remains blocked?** The developer API export does not meet the [research access requirement](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy). The audit uses only projected metadata. The new comparison, thread-level uncertainty and new Reddit VADER scores remain unavailable. See the [requirements matrix](REQUIREMENTS.md) for the signed scope and each response to course feedback.
+### Local scoring run
+
+All four CSV and Parquet pairs reconciled. The [audit](tariff/run_audit.py) independently checked both label passes, score ranges, preprocessing changes, flip flags, date windows and all 15 summary rows against the score records. The [screening table](results/run_screen.csv) contains counts only.
+
+| 2026 news event and link type | Stories | Threads | Received | Scored | In window | Later |
+|---|---:|---:|---:|---:|---:|---:|
+| November, direct | 2 | 3 | 45 | 43 | 37 | 6 |
+| November, syndicated | 1 | 1 | 20 | 17 | 17 | 0 |
+| December, syndicated | 1 | 3 | 60 | 58 | 55 | 3 |
+| Total | 4 | 7 | 125 | 118 | 109 | 9 |
+
+Five removal or deletion markers and two automated-message markers were excluded. All 55 in-window December replies trace to **one story**. Three threads cannot provide between-story replication. Dates apply to each reply separately from the parent post.
+
+**What remains blocked?** The local scoring step ran, but the developer API export does not meet the [research access requirement](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy). New Reddit outcomes stay outside the research findings. The matched comparison and grouped uncertainty remain open. See the [requirements matrix](REQUIREMENTS.md) for each signed item and response to course feedback.
 
 [Screening counts](results/event_screen.csv) · [Scores and length analysis](results/event_summary.csv) · [Paired changes](results/event_transitions.csv) · [New analysis code](tariff/events.py)
 
@@ -72,7 +89,7 @@ python scripts/report.py
 python -m pytest -q
 ```
 
-The default CLI replays the text-free measurements, registered pilot metadata, vocabulary counts and aggregate confusion matrices. It recomputes agreement from the matrix cells. It regenerates all summaries and plots. It cannot reconstruct raw sentences or rescore them. The notebook runner clears every code output and starts a new kernel. Run the CLI before the notebook. The report renders the reviewed snapshot and its fixed interpretation. Review that narrative again before using different data. Tests requiring the archives, private labels or original capture skip when those inputs are unavailable.
+The default CLI replays the text-free measurements, registered pilot metadata, vocabulary counts and aggregate confusion matrices. It recomputes agreement from the matrix cells. It checks the saved screening totals and regenerates the research summaries and plots. Only a private run can verify individual scores against the supplied local summaries. It cannot reconstruct raw sentences or rescore them. The notebook runner clears every code output and starts a new kernel. Run the CLI before the notebook. The report renders the reviewed snapshot and its fixed interpretation. Review that narrative again before using different data. Tests requiring the archives, private labels or original capture skip when those inputs are unavailable.
 
 ## Private rerun
 
@@ -102,6 +119,22 @@ python -m pytest -q
 
 The news and thread metadata digests guard the reviewed inputs. The detailed linkage check stays in `local/derived/`. The notebook reads the same capture variable and rechecks the exported tables. Unset `CAPSTONE_CAPTURE` for a text-free replay.
 
+### Audit a supplied local score export
+
+The optional audit expects one complete four-pair export under the ignored `local/matched_vader/` directory. Use the exact folder containing the scores and three summaries. This step checks an existing run offline. It never collects or scores new Reddit text. Only screening counts pass to the shared tables.
+
+```bash
+export CAPSTONE_CAPTURE="$HOME/capstone-tariff-sentiment/data"
+export CAPSTONE_MATCHED_RUN="$PWD/local/matched_vader/run_20261219T031229868868Z"
+python -m tariff --local --capture "$CAPSTONE_CAPTURE" --matched-run "$CAPSTONE_MATCHED_RUN"
+CAPSTONE_LOCAL=1 python scripts/run_notebook.py
+python scripts/report.py
+python -m pytest -q
+unset CAPSTONE_MATCHED_RUN CAPSTONE_CAPTURE
+```
+
+The notebook checks the same local artifacts when both paths are set. A clone with neither path set can replay the shared aggregate evidence. See [screening checks and limits](DATA.md#local-scoring-export).
+
 ### Reproduce the completed review
 
 The original blank worksheet stays in `local/inputs/`. The completed copy is `local/deliverables/Human_Labeling.csv`, the default for `--local`. Only the human label column changed. The reviewer saw one record at a time and chose positive, neutral or negative for expressed tone. The evaluator regenerates the seeded sample and rejects missing or duplicate IDs, source or text changes and missing or invalid labels. It never fills in a judgment.
@@ -110,4 +143,4 @@ Private re-scoring checks all 20 pairs and writes aggregate results under `local
 
 ## Sharing boundary
 
-The repository contains numerical measurements without historical record IDs or text, aggregate terms, public source metadata, source code, plots, the executed notebook and an anonymous report. The original archives, personal report and administrative records stay private. The [PBS transcript](https://www.pbs.org/video/tariffs-struckdown-1771627683/) contains broadcast speech. The repository contains no live collector, Reddit comment bodies, credentials or YouTube comments.
+The repository contains numerical measurements without historical record IDs or text, aggregate terms, public source metadata, source code, plots, the executed notebook and an anonymous report. The original archives, personal report, four matched score export pairs and administrative records stay private. The [PBS transcript](https://www.pbs.org/video/tariffs-struckdown-1771627683/) contains broadcast speech. The repository contains no live collector, Reddit comment bodies, credentials or YouTube comments.

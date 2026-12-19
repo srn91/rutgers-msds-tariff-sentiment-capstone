@@ -23,15 +23,15 @@ def test_sanitized_notebook():
 
 def test_report_structure_and_references():
     doc = PdfReader("report/analysis.pdf")
-    assert len(doc.pages) == 13
+    assert len(doc.pages) == 14
     pages = [p.extract_text() for p in doc.pages]
     assert "Author omitted" in pages[0]
     assert all(
         x in pages[1]
         for x in ["Abstract", "Table of contents", "List of tables", "List of figures"]
     )
-    assert all(f"{i}. " in pages[i + 1] for i in range(1, 12))
-    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8, 10, 11, 12], 1):
+    assert all(f"{i}. " in pages[i + 1] for i in range(1, 13))
+    for i, page in enumerate([3, 4, 5, 6, 7, 8, 8, 10, 11, 12, 13], 1):
         assert f"TABLE {i}" in pages[page - 1]
     for i, page in enumerate([5, 5, 6, 7, 7, 9, 11], 1):
         assert f"FIGURE {i}" in pages[page - 1]
@@ -42,7 +42,13 @@ def test_report_structure_and_references():
     assert "human evaluation pending" not in " ".join(pages)
     assert "No authorized new Reddit source" in pages[9]
     assert "22 of 34" in pages[1] and "11/35" in pages[10]
-    assert "No new comment text entered VADER" in " ".join(pages[11].split())
+    assert "No new comment text entered VADER" not in " ".join(pages)
+    assert "Screening by event and link type" in pages[1]
+    assert "20.95" in pages[3] and "14 exact word counts" in pages[3]
+    flow = " ".join(pages[12].split())
+    assert "Total 4 7 125 118 109 9" in flow
+    assert "All 55 December rows trace to a single story" in flow
+    assert "outside the reported sentiment comparisons" in flow
     assert "Outside date rule" in pages[11]
     assert (
         len(

@@ -26,6 +26,7 @@ SECTIONS = [
     "Validation and remaining scope",
     "Two late-year news events",
     "Which links support a match?",
+    "Audit of the local scoring run",
     "References and source notes",
 ]
 TABLES = [
@@ -39,6 +40,7 @@ TABLES = [
     ("Blind review confusion matrix", 10),
     ("News selection and classification", 11),
     ("Title, publisher and timing checks", 12),
+    ("Screening by event and link type", 13),
 ]
 FIGURES = [
     ("Sentiment shares", 5),
@@ -264,6 +266,8 @@ def render(author):
         .merge(read("event_screen"), on="event", validate="one_to_one")
     )
     links = read("link_audit")
+    flow = read("run_screen")
+    balance = read("length_balance")
     if (
         dist.n.tolist() != [100, 100, 7, 5]
         or paired.flips.tolist() != [1, 6, 0, 0]
@@ -282,6 +286,25 @@ def render(author):
         or recent.endpoints.sum() != 0
         or links.threads.tolist() != [3, 1, 4, 3]
         or links.titles.tolist() != [2, 1, 2, 2]
+        or flow[
+            [
+                "stories",
+                "threads",
+                "received",
+                "automation_marker",
+                "unavailable",
+                "scored",
+                "in_window",
+                "outside_window",
+            ]
+        ].values.tolist()
+        != [
+            [2, 3, 45, 1, 1, 43, 37, 6],
+            [1, 1, 20, 1, 2, 17, 17, 0],
+            [1, 3, 60, 0, 2, 58, 55, 3],
+        ]
+        or flow.empty_after_cleaning.sum() != 0
+        or balance.gap_pp.round(2).tolist() != [20.95, 20.61]
     ):
         raise ValueError(
             "The evidence has changed. Reconcile the narrative before rendering."
@@ -303,8 +326,8 @@ def render(author):
     )
     r.para(
         "In two new 2026 news samples, VADER labeled 22 of 34 November headlines and three of eight "
-        "December headlines neutral. The February pilots remain separate. A provenance check found "
-        "candidate links, but research access for new Reddit comments remains unresolved.",
+        "December headlines neutral. The February pilots remain separate. A local scoring run "
+        "passed file checks, but its Reddit source was ineligible for the research comparison.",
         11.6,
     )
     r.y -= 15
@@ -317,7 +340,7 @@ def render(author):
         top,
         WIDTH,
     )
-    lower = top - 216
+    lower = top - 223
     r.contents(
         "List of tables",
         [(f"{i}.  {x}", p) for i, (x, p) in enumerate(TABLES, 1)],
@@ -332,7 +355,7 @@ def render(author):
         lower,
         238,
     )
-    r.y = lower - 158
+    r.y = lower - 171
 
     def section(i):
         r.start(f"{i}. {SECTIONS[i - 1]}")
@@ -387,7 +410,7 @@ def render(author):
     r.h("Two scoring passes per record")
     r.para(
         "The first pass collapses whitespace and removes lowercase named HTML entities. It preserves "
-        "the publisher suffixes in the original headline output. The second removes HTTP links and "
+        "archived outlet suffixes. Section 9 removes the new feed suffixes. The second pass removes HTTP links and "
         "punctuation, lowercases the remaining text and normalizes spacing. It retains stopwords. "
         "Each difference is the stripped score minus the minimal score on the same row."
     )
@@ -434,6 +457,17 @@ def render(author):
         "Repeated stories and comments within threads can be dependent. Missing thread identifiers "
         "prevent a cluster bootstrap and may make these ranges too narrow. The intervals cannot "
         "correct selection bias. No pilot record contributes to this comparison."
+    )
+
+    r.h("Does the gap persist at comparable lengths?")
+    r.para(
+        "The archives share 14 exact word counts, covering 83 headlines and 36 comments. "
+        "I weighted each length by the smaller of its two counts and used those weights for both "
+        f"sources. Nonneutral shares were {balance.news_pct.iloc[0]:.2f}% for news and "
+        f"{balance.reddit_pct.iloc[0]:.2f}% for Reddit. The gap was {balance.gap_pp.iloc[0]:.2f} points "
+        "versus 26 overall. Sparse overlap and different topics limit this sensitivity check.",
+        11.1,
+        5,
     )
 
     section(3)
@@ -699,9 +733,9 @@ def render(author):
     )
     r.h("What remains open")
     r.para(
-        "The signed project requires new headlines and comments [4]. Sections 9 and 10 document "
-        "the fresh news and the metadata check. No authorized new Reddit source was available "
-        "for scoring. The 20 historical judgments cannot validate performance on the new events."
+        "The signed project requires new headlines and comments [4]. Sections 9-11 document "
+        "the new events, link checks and separate scoring run. No authorized new Reddit source "
+        "was available for the comparison. The 20 judgments apply only to the historical sample."
     )
     r.h("Conclusion")
     r.para(
@@ -770,8 +804,8 @@ def render(author):
         "I checked whether the supplied metadata could link specific news stories to discussions. "
         "The collection used “US tariffs OR Trump tariffs”, newest first, with a rolling month filter, "
         "up to 25 posts per community and the first 20 available comments per post. The saved files "
-        "contain 726 rows under 46 posts. This audit uses identifiers, titles, links and timestamps "
-        "only. No new comment text entered VADER."
+        "contain 726 rows under 46 posts. I used identifiers, titles, links and timestamps for "
+        "linkage. Section 11 checks a separate local VADER export."
     )
     r.h("From a title match to a candidate event")
     r.para(
@@ -836,6 +870,55 @@ def render(author):
     )
 
     section(11)
+    r.para(
+        "A separate local VADER 3.3.2 run covered seven of the 11 title-matched threads. It "
+        "excluded the three late posts and the one with an ambiguous feed time. The audit tracks "
+        "how many rows survived each check. Research eligibility is a separate decision."
+    )
+    r.h("Which rows reached the scoring step?")
+    r.para(
+        "The seven selected threads contained 125 records. Five had removal or deletion markers. "
+        "Two carried automated-message disclosures. No other record became empty during cleaning. "
+        "The export contained 118 unique local row keys with no repeated normalized text flagged "
+        "within a thread. The automation rule cannot detect every automated account."
+    )
+    names = ["Nov. direct", "Nov. syndicated", "Dec. syndicated"]
+    cols = ["stories", "threads", "received", "scored", "in_window", "outside_window"]
+    r.table(
+        11,
+        [["Link group", "Stories", "Threads", "Input", "Scored", "In dates", "Later"]]
+        + [[name, *row] for name, row in zip(names, flow[cols].values.tolist())]
+        + [["Total", *flow[cols].sum().tolist()]],
+        [125, 60, 72, 54, 63, 68, 60],
+        height=21,
+    )
+    r.para(
+        "Direct means the title, publisher domain and timing agreed. Syndicated means the headline "
+        "appeared at a different outlet carrying the same wire story. The date test applies to each "
+        "reply, even when its parent post passed the earlier timing screen."
+    )
+    r.h("Why the denominator matters")
+    r.para(
+        "Six replies followed the November 25-26 window and three followed December 14-15, "
+        "leaving 109 in-window rows. The 54 November rows trace to three stories. All 55 December "
+        "rows trace to a single story shared in three threads. Treating 55 replies as 55 independent "
+        "news events would overstate precision. There is no estimate of between-story variation "
+        "for December."
+    )
+    r.h("Checks and limits")
+    r.para(
+        "I compared the four CSV and Parquet pairs, checked score ranges and both label passes, "
+        "and recomputed changes, flip flags and all five event and ten thread summary rows. "
+        "The checks reconciled. They establish internal consistency only. They cannot recover "
+        "the wording from the scores, verify each reply’s relevance or determine human agreement."
+    )
+    r.para(
+        "The new Reddit scores remain outside the reported sentiment comparisons under the "
+        "access requirement in proposal section 4.1. The 20 blind labels are reserved for the "
+        "historical evaluation. This table documents exclusions and counts only."
+    )
+
+    section(12)
     r.h("Study records and method")
     r.para(
         "[1] Group 21. Data Wrangling and Husbandry, Spring 2025, Rutgers University. "

@@ -80,3 +80,24 @@ Three timely threads agree with the outlet, including two linked to the same [TI
 | `event_summary` | Disjoint events, each with a unique-title estimate and a with-repeats sensitivity run on overlapping observations. Do not sum variants. Delta is stripped minus minimal. Correlations use the minimal signed score or its absolute value. |
 | `event_transitions` | All nine primary-to-stripped combinations per event, unique titles only. |
 | `link_audit` | Mutually exclusive metadata checks. Threads, distinct titles, publisher matches and counts by screened event. Three late posts belong to neither screened event. No individual thread identifiers or URLs appear in this table. |
+
+## Local scoring export
+
+The separate local run is a technical audit source. Its comment scores, labels, event summaries and thread summaries remain excluded from Git and research outcomes. The release contains only the processing counts in `run_screen`. The supplied VADER 3.3.2 export uses the proposal’s strict thresholds in both passes. A compound score of exactly −0.05 or +0.05 is neutral. The checker does not rerun VADER on the original comment text.
+
+The private folder contains four CSV/Parquet pairs. The local validator rejects incomplete, inconsistent or blank pairs before exporting an aggregate.
+
+| Local stem | Checks |
+|---|---|
+| `comment_scores` | One row per scored comment. Require unique local keys, valid event, story and thread assignments, exact UTC dates, positive word counts and Boolean flags. Verify each compound in [−1,1], each component in [0,1] and the component sum within 0.001 of one for rounding. Reclassify both scores. Recompute stripped minus minimal score and label changes. |
+| `screening` | One count per event, match type and disposition. Reconcile the number scored and all exclusions to the selected thread sizes. Unavailable covers literal removal and deletion markers. Automation is flagged by explicit bot or automatic-action text. A blank minimal or stripped text is excluded. |
+| `event_summary` | Five combinations of event, direct or syndicated match and whether the reply falls inside the news dates. Recompute counts, means, medians, changes and repeat flags from individual exported rows. |
+| `thread_summary` | The same checks with story and thread keys added. Ten summary rows can represent seven threads because the in-window flag splits three threads. |
+
+The original run uses a thread’s position in the reviewed chronological crosswalk to assign its local key. Stories use first appearance of each distinct candidate news URL. The validator checks the mapping against the seven selected threads and checks each day’s scored row count against available timestamped records. No raw identifiers leave the private workspace. It cannot independently verify exact text, recompute repeat flags from bodies or judge the relevance of each reply from scores alone.
+
+**Screened rows.** Direct links agree on headline, outlet and timing. Syndicated links point to AP stories under the titles carried by other outlets. There are 125 selected records, five unavailable markers, two automation markers and no other empty records. The score export has 118 rows. The 109 within the event dates comprise 37 direct November replies, 17 syndicated November replies and 55 syndicated December replies. Six November and three December replies arrived later. The three December threads represent one story. The count table is an audit of exclusions, with no estimate of sentiment or cross-platform effect.
+
+## Historical length sensitivity
+
+`length_balance` reports weighted nonneutral percentages and the Reddit-minus-news difference in percentage points. Use only archive word counts observed in both sources. For each length, compute each source's own nonneutral rate, then give both rates the same weight equal to the smaller source count at that length divided by the sum of all such minima. The raw sum of minima is 24. It is a weight denominator, not a count of actual record pairs. The primary sample covers 83 headlines and 36 comments across 14 shared lengths. The filtered version repeats the calculation after the baseline exclusions. Records from February and the late-year files never enter this calculation.

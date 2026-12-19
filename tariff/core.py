@@ -270,6 +270,41 @@ def summarize(d):
     }
 
 
+def length_balance(d):
+    """Give both archives identical weights at each shared whitespace-token count."""
+    verify_numeric(d)
+    history = d[d.cohort.isin(["history_news", "history_reddit"])]
+    rows = []
+    for variant, panel in [("primary", history), ("filtered", filtered(history))]:
+        grouped = (
+            panel.assign(nonneutral=panel.score.abs().ge(0.05))
+            .groupby(["words", "cohort"])
+            .nonneutral.agg(["size", "mean"])
+            .unstack("cohort")
+            .dropna()
+        )
+        if grouped.empty:
+            raise ValueError("No shared lengths")
+        # Within a word count, every record from that source contributes equally.
+        # The smaller frequency sets the stratum's weight in both sources.
+        mass = grouped["size"].min(axis=1)
+        weights = mass / mass.sum()
+        shares = 100 * grouped["mean"].mul(weights, axis=0).sum()
+        rows.append(
+            dict(
+                variant=variant,
+                shared_lengths=len(grouped),
+                news_rows=int(grouped["size"].history_news.sum()),
+                reddit_rows=int(grouped["size"].history_reddit.sum()),
+                overlap_weight=int(mass.sum()),
+                news_pct=shares.history_news,
+                reddit_pct=shares.history_reddit,
+                gap_pp=shares.history_reddit - shares.history_news,
+            )
+        )
+    return pd.DataFrame(rows)
+
+
 def contrast(d, draws=10000):
     """Historical only. Independence is a sensitivity assumption, not a sampling fact."""
     rng = np.random.default_rng(SEED)

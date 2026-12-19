@@ -5,12 +5,21 @@ from pathlib import Path
 
 import pandas as pd
 
-from .core import SIZES, TERMS, classify, contrast, from_local, summarize
+from .core import (
+    SIZES,
+    TERMS,
+    classify,
+    contrast,
+    from_local,
+    length_balance,
+    summarize,
+)
 from .evaluation import blind_sample, evaluate, summarize_confusion
 from .events import event_tables, load_news, replay, score_news
 from .linkage import audit_links, validate_counts
 from .plots import render, render_events
 from .reconcile import check_evidence
+from .run_audit import audit_run, validate_flow
 
 
 def save(frame, stem):
@@ -19,7 +28,9 @@ def save(frame, stem):
     frame.to_parquet(stem.with_suffix(".parquet"), index=False)
 
 
-def build(local=False, labels=None, output=Path("."), capture=None):
+def build(local=False, labels=None, output=Path("."), capture=None, matched_run=None):
+    if matched_run is not None and capture is None:
+        raise ValueError("Use --capture with --matched-run to check thread assignments")
     if capture is not None:
         news = load_news(capture)
         audit, detail = audit_links(news, capture)
@@ -29,6 +40,16 @@ def build(local=False, labels=None, output=Path("."), capture=None):
     else:
         events = replay()
         audit = validate_counts(pd.read_parquet("results/link_audit.parquet"))
+    if matched_run is not None:
+        flow = audit_run(matched_run, detail, capture)
+    else:
+        flow = validate_flow(pd.read_parquet("results/run_screen.parquet"))
+    print(
+        "Private export screening checks"
+        if matched_run
+        else "Aggregate screening replay"
+    )
+    print(flow.to_string(index=False))
     root = Path("local/inputs")
     register = pd.read_csv("results/sources.csv", dtype=str)
     if local:
@@ -96,6 +117,8 @@ def build(local=False, labels=None, output=Path("."), capture=None):
         sources=register,
         pilots=pilot,
         contrast=contrast(data),
+        length_balance=length_balance(data),
+        run_screen=flow,
     )
     tables.update(events, link_audit=audit)
     for name, table in tables.items():
@@ -124,5 +147,10 @@ if __name__ == "__main__":
         type=Path,
         help="Private data folder containing raw/ and metadata/. Score news and check thread metadata only.",
     )
+    parser.add_argument(
+        "--matched-run",
+        type=Path,
+        help="Verify one local score export with --capture. Only screening counts are shared.",
+    )
     args = parser.parse_args()
-    build(args.local, args.labels, args.output, args.capture)
+    build(args.local, args.labels, args.output, args.capture, args.matched_run)

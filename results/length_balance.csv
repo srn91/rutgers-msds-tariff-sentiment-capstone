@@ -1,0 +1,3 @@
+variant,shared_lengths,news_rows,reddit_rows,overlap_weight,news_pct,reddit_pct,gap_pp
+primary,14,83,36,24,50.6479672288,71.5972222222,20.9492549934
+filtered,14,82,36,24,50.9888763198,71.5972222222,20.6083459025
